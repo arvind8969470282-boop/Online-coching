@@ -156,4 +156,5 @@ const oldLogout=window.logout;
 window.logout=async()=>{try{await signOut(auth);location.reload();}catch(e){showMessage(friendlyError(e),true);if(oldLogout)oldLogout();}};
 </script>
 <script src="teacher-management.js"></script>\n<script src="practice-system.js"></script>
+<script type="module" src="wrong-questions-sync.js"></script>
 </body></html>
