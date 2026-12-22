@@ -6,11 +6,19 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return signedIn() && request.auth.uid == "g358wyVzErfgHmWItaM4mQEOqCz1";
+      return signedIn()
+        && request.auth.uid == "g358wyVzErfgHmWItaM4mQEOqCz1";
+    }
+
+    function isTeacherOrAdmin() {
+      return isAdmin()
+        || (signedIn()
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+             in ["Teacher", "Admin"]);
     }
 
     match /users/{uid} {
-      // A student may create only their own basic Student profile.
+      // A student may create only their own Student profile.
       // The fixed admin account may create its own Admin profile.
       allow create: if signedIn()
         && request.auth.uid == uid
@@ -22,14 +30,60 @@ service cloud.firestore {
             && request.resource.data.role == "Student")
         );
 
-      // Users can read their own profile; the fixed admin can read all profiles.
-      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow read: if signedIn()
+        && (request.auth.uid == uid || isAdmin());
 
-      // Only the fixed admin account can change roles or other profile fields.
+      // Only the fixed admin can promote teachers or change profile roles.
       allow update, delete: if isAdmin();
     }
 
-    // No other collections are accessible until their rules are designed.
+    // Courses: students can see only published courses.
+    match /courses/{courseId} {
+      allow read: if isTeacherOrAdmin()
+        || (signedIn() && resource.data.published == true);
+      allow create, update, delete: if isTeacherOrAdmin();
+    }
+
+    // Tests: published questions may be read by students.
+    // Never put correct answers in the student-readable test document.
+    match /tests/{testId} {
+      allow read: if isTeacherOrAdmin()
+        || (signedIn() && resource.data.published == true);
+      allow create, update, delete: if isTeacherOrAdmin();
+
+      // Answer keys are staff-only. Store them separately from test questions.
+      match /answerKey/{answerId} {
+        allow read, write: if isTeacherOrAdmin();
+      }
+    }
+
+    // Study PDFs/material metadata: students see published items only.
+    match /materials/{materialId} {
+      allow read: if isTeacherOrAdmin()
+        || (signedIn() && resource.data.published == true);
+      allow create, update, delete: if isTeacherOrAdmin();
+    }
+
+    // A student can create and read only their own test results.
+    match /results/{resultId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid;
+      allow read: if isTeacherOrAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // Wrong-answer revision records belong to the student who created them.
+    match /wrongQuestions/{questionId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid;
+      allow read: if isTeacherOrAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if signedIn()
+        && resource.data.userId == request.auth.uid;
+    }
+
+    // All other collections and nested paths remain closed by default.
     match /{document=**} {
       allow read, write: if false;
     }
