@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.uid == "g358wyVzErfgHmWItaM4mQEOqCz1";
+    }
+
+    match /users/{uid} {
+      // A student may create only their own basic Student profile.
+      // The fixed admin account may create its own Admin profile.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && (
+          (uid == "g358wyVzErfgHmWItaM4mQEOqCz1"
+            && request.resource.data.role == "Admin")
+          ||
+          (uid != "g358wyVzErfgHmWItaM4mQEOqCz1"
+            && request.resource.data.role == "Student")
+        );
+
+      // Users can read their own profile; the fixed admin can read all profiles.
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Only the fixed admin account can change roles or other profile fields.
+      allow update, delete: if isAdmin();
+    }
+
+    // No other collections are accessible until their rules are designed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
