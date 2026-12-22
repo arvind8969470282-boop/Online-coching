@@ -157,4 +157,63 @@ window.logout=async()=>{try{await signOut(auth);location.reload();}catch(e){show
 </script>
 <script src="teacher-management.js"></script>\n<script src="practice-system.js"></script>
 <script type="module" src="wrong-questions-sync.js"></script>
+
+<script>
+/* Course navigation: course -> subject -> chapter -> materials / practice sets. */
+let activeCourseIndex = -1;
+let activeSubjectName = '';
+let activeChapterName = '';
+function defaultSubjects(course){
+  const label=String(course.cls||'').toLowerCase();
+  if(label.includes('11')||label.includes('12')) return ['Physics','Chemistry','Biology','Mathematics'];
+  if(/bihar|ssc|bpsc|railway|bank|upsc|police|defence/i.test(course.cls+' '+course.name)) return ['General Knowledge','General Science','Mathematics','Reasoning','Current Affairs'];
+  return ['Mathematics','Science','English','Hindi','Social Science'];
+}
+function ensureCourseStructure(course){
+  if(!Array.isArray(course.subjects)||!course.subjects.length){
+    course.subjects=defaultSubjects(course).map(name=>({name,chapters:[]}));
+  }
+  course.subjects.forEach(subject=>{if(!Array.isArray(subject.chapters))subject.chapters=[]});
+}
+const previousCourseCards=courseCards;
+courseCards=function(){
+  const list=role==='Student'?courses.map((c,i)=>({c,i})).filter(x=>x.c.cls===klass||x.c.type==='Free'):courses.map((c,i)=>({c,i}));
+  return list.length?'<div class="coursegrid">'+list.map(({c,i})=>{
+    ensureCourseStructure(c);
+    return `<div class="card course"><div class="courseart"><b>${safeText(c.icon||'📘')}</b><span class="tag ${c.type==='Paid'?'paid':''}">${c.type==='Paid'?'PAID':'FREE'}</span></div><div class="coursebody"><h3>${safeText(c.name)}</h3><p>${safeText(c.cls)} · ${safeText(c.teacher||'Online Coaching')}</p><div class="row"><span class="muted">Progress</span><b style="font-size:12px">${Number(c.progress)||0}%</b></div><div class="progress"><i style="width:${Number(c.progress)||0}%"></i></div><button class="btn secondary" onclick="openCourse(${i})">${role==='Student'?'Continue Learning':'View Course'}</button></div></div>`;
+  }).join('')+'</div>':'<div class="card empty">अभी कोई course उपलब्ध नहीं है। Admin से course जोड़ने को कहें।</div>';
+};
+function openCourse(i){
+  if(!courses[i])return;
+  activeCourseIndex=i;ensureCourseStructure(courses[i]);page='Course Detail';renderNav();render();
+}
+function courseDetailPage(){
+  const c=courses[activeCourseIndex];if(!c)return '<div class="card">Course नहीं मिला। <button class="btn" onclick="go(\'Manage Courses\')">Back</button></div>';
+  ensureCourseStructure(c);
+  const canEdit=role!=='Student';
+  return `<div class="welcome"><div><button class="btn ghost" onclick="go(role==='Student'?'My Courses':'Manage Courses')">← Back to Courses</button><h1>${safeText(c.name)}</h1><div class="muted">${safeText(c.cls)} · ${safeText(c.type)} course</div></div>${canEdit?'<button class="btn" onclick="addSubject()">＋ Add Subject</button>':''}</div><div class="sectionhead"><h2>Subjects / विषय</h2></div><div class="coursegrid">${c.subjects.map((s,i)=>`<div class="card"><h3>📘 ${safeText(s.name)}</h3><p class="muted">${s.chapters.length} Chapters</p><button class="btn secondary" onclick="openSubject(${i})">Open Subject</button></div>`).join('')}</div>`;
+}
+function openSubject(i){
+  const c=courses[activeCourseIndex],s=c&&c.subjects[i];if(!s)return;
+  activeSubjectName=s.name;page='Subject Detail';renderNav();render();
+}
+function subjectDetailPage(){
+  const c=courses[activeCourseIndex],s=c&&c.subjects.find(x=>x.name===activeSubjectName);if(!s)return courseDetailPage();
+  const canEdit=role!=='Student';
+  return `<div class="welcome"><div><button class="btn ghost" onclick="openCourse(activeCourseIndex)">← Back to Subjects</button><h1>${safeText(s.name)}</h1><div class="muted">${safeText(c.name)} · ${safeText(c.cls)}</div></div>${canEdit?'<button class="btn" onclick="addChapter()">＋ Add Chapter</button>':''}</div><div class="sectionhead"><h2>Chapters / अध्याय</h2></div>${s.chapters.length?s.chapters.map((ch,i)=>`<div class="card" style="margin-bottom:12px"><div class="row"><div><h3>${i+1}. ${safeText(ch.name)}</h3><p class="muted">${(ch.materials||[]).length} Study Materials · ${(ch.practiceSets||[]).length} Practice Sets</p></div><button class="btn secondary" onclick="openChapter(${i})">Open Chapter</button></div></div>`).join(''):'<div class="card empty">अभी chapter नहीं जोड़ा गया है। Admin/Teacher ऊपर से Add Chapter कर सकते हैं।</div>'}`;
+}
+function openChapter(i){const c=courses[activeCourseIndex],s=c&&c.subjects.find(x=>x.name===activeSubjectName);if(!s||!s.chapters[i])return;activeChapterName=s.chapters[i].name;page='Chapter Detail';renderNav();render()}
+function chapterDetailPage(){
+ const c=courses[activeCourseIndex],s=c&&c.subjects.find(x=>x.name===activeSubjectName),ch=s&&s.chapters.find(x=>x.name===activeChapterName);if(!ch)return subjectDetailPage();
+ ch.materials=ch.materials||[];ch.practiceSets=ch.practiceSets||[];const canEdit=role!=='Student';
+ return `<div class="welcome"><div><button class="btn ghost" onclick="openSubject(c.subjects.indexOf(s))">← Back to Chapters</button><h1>${safeText(ch.name)}</h1><div class="muted">${safeText(s.name)} · ${safeText(c.cls)}</div></div></div><div class="coursegrid"><div class="card"><h2>📚 Study Materials</h2>${ch.materials.length?ch.materials.map(m=>`<p>• ${safeText(m)}</p>`).join(''):'<p class="muted">अभी material नहीं जोड़ा गया।</p>'}${canEdit?'<button class="btn secondary" onclick="addChapterMaterial()">＋ Add Material title</button>':''}</div><div class="card"><h2>✍️ Practice Sets</h2>${ch.practiceSets.length?ch.practiceSets.map(p=>`<p>• ${safeText(p)}</p>`).join(''):'<p class="muted">अभी practice set नहीं जोड़ा गया।</p>'}${canEdit?'<button class="btn secondary" onclick="addPracticeSet()">＋ Add Practice Set</button>':''}</div></div><div class="notice">यह course navigation अभी prototype में है। PDF upload, वास्तविक MCQ questions, answers और cloud sync को अगले backend चरण में जोड़ना होगा।</div>`;
+}
+function addSubject(){const n=prompt('Subject का नाम लिखें');if(!n)return;const c=courses[activeCourseIndex];c.subjects.push({name:n.trim(),chapters:[]});saveSaved();render();toast('Subject जोड़ दिया गया')}
+function addChapter(){const n=prompt('Chapter का नाम लिखें');if(!n)return;const c=courses[activeCourseIndex],s=c.subjects.find(x=>x.name===activeSubjectName);if(!s)return;s.chapters.push({name:n.trim(),materials:[],practiceSets:[]});saveSaved();render();toast('Chapter जोड़ दिया गया')}
+function addChapterMaterial(){const n=prompt('Material का नाम लिखें');if(!n)return;const c=courses[activeCourseIndex],s=c.subjects.find(x=>x.name===activeSubjectName),ch=s.chapters.find(x=>x.name===activeChapterName);ch.materials.push(n.trim());saveSaved();render();toast('Material का नाम सेव हुआ')}
+function addPracticeSet(){const n=prompt('Practice set का नाम लिखें');if(!n)return;const c=courses[activeCourseIndex],s=c.subjects.find(x=>x.name===activeSubjectName),ch=s.chapters.find(x=>x.name===activeChapterName);ch.practiceSets.push(n.trim());saveSaved();render();toast('Practice set जोड़ा गया')}
+const previousPageContent=pageContent;
+pageContent=function(){if(page==='Course Detail')return courseDetailPage();if(page==='Subject Detail')return subjectDetailPage();if(page==='Chapter Detail')return chapterDetailPage();return previousPageContent()};
+</script>
+
 </body></html>
