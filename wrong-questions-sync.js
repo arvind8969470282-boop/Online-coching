@@ -36,7 +36,7 @@ function idFor(question) {
     h ^= question.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  return "q_" + (h >>> 0).toString(16);
+  return currentUid + "_q_" + (h >>> 0).toString(16);
 }
 async function syncLocalToCloud() {
   if (!currentUid || syncing) return;
