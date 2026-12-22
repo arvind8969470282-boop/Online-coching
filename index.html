@@ -156,7 +156,7 @@ const oldLogout=window.logout;
 window.logout=async()=>{try{await signOut(auth);location.reload();}catch(e){showMessage(friendlyError(e),true);if(oldLogout)oldLogout();}};
 </script>
 <script src="teacher-management.js"></script>\n<script src="practice-system.js"></script>
-<script src="chapter-practice.js"></script>
+
 <script type="module" src="wrong-questions-sync.js"></script>
 
 <script>
@@ -216,5 +216,6 @@ function addPracticeSet(){const n=prompt('Practice set का नाम लि�
 const previousPageContent=pageContent;
 pageContent=function(){if(page==='Course Detail')return courseDetailPage();if(page==='Subject Detail')return subjectDetailPage();if(page==='Chapter Detail')return chapterDetailPage();return previousPageContent()};
 </script>
+<script src="chapter-practice.js"></script>
 
 </body></html>
