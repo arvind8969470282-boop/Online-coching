@@ -26,10 +26,6 @@ function readLocal() {
   try { return JSON.parse(localStorage.getItem(KEY) || "[]"); }
   catch (_) { return []; }
 }
-function writeLocal(items) {
-  localStorage.setItem(KEY, JSON.stringify(items));
-  window.dispatchEvent(new CustomEvent("oc-wrong-questions-updated"));
-}
 function idFor(question) {
   let h = 2166136261;
   for (let i = 0; i < question.length; i++) {
@@ -75,7 +71,7 @@ async function loadCloudToLocal() {
     const merged = new Map();
     for (const q of cloud) merged.set(q.q, q);
     for (const q of readLocal()) if (!merged.has(q.q)) merged.set(q.q, q);
-    writeLocal(Array.from(merged.values()));
+    localStorage.setItem(KEY, JSON.stringify(Array.from(merged.values())));
     await syncLocalToCloud();
     if (typeof window.render === "function" && window.page === "Wrong Questions") window.render();
   } catch (e) {
