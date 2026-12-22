@@ -36,6 +36,25 @@
   ch.practiceSets.push({name:name.trim(),questions});
   saveSaved();render();toast(questions.length+' MCQ वाला Practice Set सेव हुआ');
  };
+ window.addQuestionsToSet=function(i){
+  const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[i]);if(!set)return;
+  const rawCount=prompt('इस Practice Set में कितने MCQ जोड़ने हैं? (1 से 50)','5');
+  if(rawCount===null)return;
+  const count=Number(rawCount);
+  if(!Number.isInteger(count)||count<1||count>50){toast('कृपया 1 से 50 के बीच संख्या लिखें');return;}
+  const questions=Array.isArray(set.questions)?set.questions.slice():[];
+  for(let k=0;k<count;k++){
+   const q=prompt((questions.length+k+1)+'. प्रश्न लिखें');if(q===null)return;
+   if(!q.trim()){toast('प्रश्न खाली नहीं हो सकता');return;}
+   const options=[];
+   for(let j=0;j<4;j++){const v=prompt('विकल्प '+String.fromCharCode(65+j)+' लिखें');if(v===null)return;if(!v.trim()){toast('चारों विकल्प भरना जरूरी है; कोई बदलाव सेव नहीं हुआ');return;}options.push(v.trim());}
+   const raw=prompt('सही विकल्प का नंबर लिखें: 1, 2, 3 या 4','1');if(raw===null)return;
+   const correct=Number(raw);if(![1,2,3,4].includes(correct)){toast('सही विकल्प 1 से 4 तक होना चाहिए');return;}
+   const explanation=prompt('उत्तर की व्याख्या लिखें (वैकल्पिक)','')||'';
+   questions.push({q:q.trim(),o:options,a:correct-1,e:explanation.trim()});
+  }
+  set.questions=questions;ch.practiceSets[i]=set;saveSaved();render();toast(count+' MCQ पुराने Practice Set में जोड़ दिए गए');
+ };
  window.openChapterPractice=function(i){
   const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[i]);if(!set)return;
   if(!Array.isArray(set.questions)||!set.questions.length){toast('इस पुराने set में अभी MCQ नहीं हैं। नया Practice Set जोड़ें।');return;}
@@ -55,7 +74,7 @@
   const canEdit=role!=='Student';
   const sets=ch.practiceSets.map((p,i)=>{
    const obj=normalizedSet(p),n=Array.isArray(obj.questions)?obj.questions.length:0;
-   return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><b>'+escQ(obj.name)+'</b><div class="muted">'+n+' MCQ</div></div>'+(n?'<button class="btn secondary" onclick="openChapterPractice('+i+')">Open Test</button>':'<span class="muted">पुराना नाम-only set</span>')+'</div>';
+   return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><b>'+escQ(obj.name)+'</b><div class="muted">'+n+' MCQ</div></div>'+(n?'<button class="btn secondary" onclick="openChapterPractice('+i+')">Open Test</button>':(canEdit?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">प्रश्न जोड़ें</button>':'<span class="muted">प्रश्न उपलब्ध नहीं</span>'))+'</div>';
   }).join('');
   return '<div class="welcome"><div><button class="btn ghost" onclick="openSubject(c.subjects.indexOf(s))">← Back to Chapters</button><h1>'+escQ(ch.name)+'</h1><div class="muted">'+escQ(s.name)+' · '+escQ(c.cls)+'</div></div></div><div class="coursegrid"><div class="card"><h2>📚 Study Materials</h2>'+(ch.materials.length?ch.materials.map(m=>'<p>• '+escQ(m)+'</p>').join(''):'<p class="muted">अभी material नहीं जोड़ा गया।</p>')+(canEdit?'<button class="btn secondary" onclick="addChapterMaterial()">＋ Add Material title</button>':'')+'</div><div class="card"><h2>✍️ Practice Sets</h2>'+(sets||'<p class="muted">अभी practice set नहीं जोड़ा गया।</p>')+(canEdit?'<button class="btn secondary" onclick="addPracticeSet()">＋ Add Practice Set with MCQs</button>':'')+'</div></div><div class="notice">हर Practice Set में प्रश्न, चार विकल्प, सही उत्तर और explanation जोड़े जा सकते हैं। अभी browser demo storage है; दूसरे devices पर sync अगला चरण है।</div>';
  };
