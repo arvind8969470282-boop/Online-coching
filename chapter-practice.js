@@ -31,21 +31,21 @@
   const ch=currentChapter();if(!ch)return;
   const name=prompt('Practice Set का नाम लिखें');if(!name||!name.trim())return;
   makeOverlay('एक साथ MCQ जोड़ें','हर प्रश्न अलग लाइन में लिखें: प्रश्न | विकल्प A | विकल्प B | विकल्प C | विकल्प D | सही विकल्प (1-4) | व्याख्या','प्रश्न | विकल्प A | विकल्प B | विकल्प C | विकल्प D | 2 | व्याख्या','Save Set + MCQs',raw=>{
-   const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),questions=lines.map((line,i)=>parseQuestion(line,i+1));
+   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),questions=lines.map((line,i)=>parseQuestion(line,i+1));
    ch.practiceSets.push({name:name.trim(),questions});saveSaved();render();toast(questions.length+' MCQ एक साथ सेव हुए');
   });
  };
  window.addQuestionsToSet=function(i){
   const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[i]);if(!set)return;
   makeOverlay('एक साथ MCQ जोड़ें','हर प्रश्न अलग लाइन में लिखें: प्रश्न | विकल्प A | विकल्प B | विकल्प C | विकल्प D | सही विकल्प (1-4) | व्याख्या','प्रश्न | विकल्प A | विकल्प B | विकल्प C | विकल्प D | 2 | व्याख्या','Save MCQs',raw=>{
-   const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),questions=lines.map((line,j)=>parseQuestion(line,j+1));
+   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),questions=lines.map((line,j)=>parseQuestion(line,j+1));
    set.questions=(Array.isArray(set.questions)?set.questions:[]).concat(questions);ch.practiceSets[i]=set;saveSaved();render();toast(questions.length+' MCQ एक साथ जोड़ दिए गए');
   });
  };
  window.addManyPracticeSets=function(){
   const ch=currentChapter();if(!ch)return;
   makeOverlay('कई Sets और MCQ एक साथ जोड़ें','हर नए set की शुरुआत #SET: नाम से करें। उसके नीचे उस set के प्रश्न अलग-अलग लाइन में लिखें। सभी set एक ही बार में बनेंगे।','उदाहरण:\\n#SET: गणित टेस्ट 1\\nप्रश्न 1 | A | B | C | D | 2 | व्याख्या\\nप्रश्न 2 | A | B | C | D | 1 | व्याख्या\\n#SET: गणित टेस्ट 2\\nप्रश्न 1 | A | B | C | D | 3 | व्याख्या','सभी Sets सेव करें',raw=>{
-   const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),groups=[];let current=null;
+   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),groups=[];let current=null;
    lines.forEach((line,i)=>{
     if(/^#SET\\s*:/i.test(line)){
      const name=line.replace(/^#SET\\s*:/i,'').trim();if(!name)throw new Error('लाइन '+(i+1)+': #SET के बाद नाम लिखें।');
