@@ -68,7 +68,7 @@
  // Student Wrong Questions / Error Notebook (saved locally per signed-in student on this device).
  const wrongKey=()=> 'online_coaching_wrong_questions_'+String(window.studentIdentity||user||'student').toLowerCase();
  const readWrong=()=>{try{return JSON.parse(localStorage.getItem(wrongKey())||'[]')}catch(e){return []}};
- const writeWrong=items=>{try{localStorage.setItem(wrongKey(),JSON.stringify(items))}catch(e){toast('Revision Notebook इस browser में save नहीं हो पाया।')}};
+ const writeWrong=items=>{try{localStorage.setItem(wrongKey(),JSON.stringify(items));window.dispatchEvent(new Event('oc-wrong-questions-updated'))}catch(e){toast('Revision Notebook इस browser में save नहीं हो पाया।')}};
  const wrongId=(q)=>[activeChapterName||'',q.q||''].join('::');
  const priorPageContent=pageContent;
  pageContent=function(){
