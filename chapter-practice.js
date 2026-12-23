@@ -65,4 +65,44 @@
  const oldPageContent=pageContent;pageContent=function(){if(page==='Chapter Practice')return chapterPracticePage();return oldPageContent()};
  const oldRender=render;render=function(){oldRender();if(page==='Chapter Practice'){const f=document.getElementById('chapterPracticeForm');if(f)f.onsubmit=e=>{e.preventDefault();const d=new FormData(f);let score=0;activeQuestions.forEach((q,i)=>{if(Number(d.get('cp'+i))===q.a)score++});const pct=Math.round(score/activeQuestions.length*100);document.getElementById('chapterPracticeResult').innerHTML='<div class="card" style="margin-top:14px"><h2>आपका Result: '+score+'/'+activeQuestions.length+' ('+pct+'%)</h2>'+activeQuestions.map((q,i)=>'<div class="quizq"><b>'+(i+1)+'. '+displayQuestionText(q.q)+'</b><p>सही उत्तर: '+escQ(q.o[q.a])+'</p><p class="muted">'+escQ(q.e||'')+'</p></div>').join('')+'</div>'}};
  };
+ // Student Wrong Questions / Error Notebook (saved locally per signed-in student on this device).
+ const wrongKey=()=> 'online_coaching_wrong_questions_'+String(window.studentIdentity||user||'student').toLowerCase();
+ const readWrong=()=>{try{return JSON.parse(localStorage.getItem(wrongKey())||'[]')}catch(e){return []}};
+ const writeWrong=items=>{try{localStorage.setItem(wrongKey(),JSON.stringify(items))}catch(e){toast('Revision Notebook इस browser में save नहीं हो पाया।')}};
+ const wrongId=(q)=>[activeChapterName||'',q.q||''].join('::');
+ const priorPageContent=pageContent;
+ pageContent=function(){
+  if(page==='Wrong Questions'){
+   const items=readWrong();
+   if(!items.length)return '<div class="welcome"><div><h1>↻ Wrong Questions Revision</h1><div class="muted">अभी आपकी Error Notebook खाली है। टेस्ट में गलत हुए प्रश्न यहाँ आएँगे।</div></div></div><div class="card empty">बहुत अच्छा! अभी कोई गलत प्रश्न सेव नहीं है।</div>';
+   return '<div class="welcome"><div><h1>↻ Wrong Questions Revision</h1><div class="muted">'+items.length+' प्रश्न दोबारा अभ्यास के लिए सेव हैं।</div></div></div>'+items.map((x,i)=>'<div class="card" style="margin-bottom:12px"><b>'+(i+1)+'. '+escQ(x.q)+'</b><p class="muted">'+escQ([x.course,x.subject,x.chapter,x.setName].filter(Boolean).join(' · '))+'</p>'+x.o.map((v,j)=>'<p style="margin:7px 0;color:'+(j===x.a?'#16845b':'#53617a')+'">'+(j===x.a?'✓ ':'')+escQ(v)+'</p>').join('')+'<p><b>सही उत्तर:</b> '+escQ(x.o[x.a]||'')+'</p><p class="muted">'+escQ(x.e||'')+'</p><button class="btn secondary" onclick="window.markWrongQuestionDone('+i+')">सही हो गया — Revision से हटाएँ</button></div>').join('');
+  }
+  return priorPageContent();
+ };
+ window.markWrongQuestionDone=function(i){const items=readWrong();items.splice(i,1);writeWrong(items);render();toast('प्रश्न Revision Notebook से हटाया गया।')};
+ const priorRender=render;
+ render=function(){
+  priorRender();
+  if(page==='Chapter Practice'){
+   const f=document.getElementById('chapterPracticeForm');if(!f)return;
+   f.onsubmit=e=>{
+    e.preventDefault();
+    const d=new FormData(f),items=readWrong();let score=0;
+    const course=courses[activeCourseIndex],subject=course&&course.subjects.find(x=>x.name===activeSubjectName);
+    activeQuestions.forEach((q,i)=>{
+     const chosen=d.get('cp'+i),correct=chosen!==null&&Number(chosen)===q.a;
+     const id=wrongId(q),existing=items.findIndex(x=>x.id===id);
+     if(correct){score++;if(existing>=0)items.splice(existing,1)}
+     else{
+      const entry={id,q:q.q,o:q.o,a:q.a,e:q.e||'',course:course?.name||'',subject:subject?.name||'',chapter:activeChapterName||'',setName:normalizedSet(currentChapter()?.practiceSets[activeSetIndex]||{}).name||''};
+      if(existing>=0)items[existing]=entry;else items.push(entry);
+     }
+    });
+    writeWrong(items);
+    const pct=Math.round(score/activeQuestions.length*100);
+    document.getElementById('chapterPracticeResult').innerHTML='<div class="card" style="margin-top:14px"><h2>आपका Result: '+score+'/'+activeQuestions.length+' ('+pct+'%)</h2><p class="muted">गलत प्रश्न आपकी Wrong Questions Revision Notebook में सेव कर दिए गए हैं। सही किए गए पुराने प्रश्न Notebook से हटा दिए गए हैं।</p>'+activeQuestions.map((q,i)=>'<div class="quizq"><b>'+(i+1)+'. '+displayQuestionText(q.q)+'</b><p>सही उत्तर: '+escQ(q.o[q.a])+'</p><p class="muted">'+escQ(q.e||'')+'</p></div>').join('')+'<button class="btn secondary" onclick="go(\'Wrong Questions\')">Wrong Questions Revision खोलें ('+items.length+')</button></div>';
+   };
+  }
+ };
+
 })();
