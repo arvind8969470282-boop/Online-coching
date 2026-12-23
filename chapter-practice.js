@@ -66,8 +66,7 @@
   return '<div class="welcome"><div><button class="btn ghost" onclick="openSubject(c.subjects.indexOf(s))">← Back to Chapters</button><h1>'+escQ(ch.name)+'</h1><div class="muted">'+escQ(s.name)+' · '+escQ(c.cls)+'</div></div></div><div class="coursegrid"><div class="card"><h2>📚 Study Materials</h2>'+(ch.materials.length?ch.materials.map(m=>'<p>• '+escQ(m)+'</p>').join(''):'<p class="muted">अभी material नहीं जोड़ा गया।</p>')+(canEdit?'<button class="btn secondary" onclick="addChapterMaterial()">＋ Add Material title</button>':'')+'</div><div class="card"><h2>✍️ Practice Sets</h2>'+(sets||'<p class="muted">अभी practice set नहीं जोड़ा गया।</p>')+(canEdit?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" onclick="addPracticeSet()">＋ Practice Set जोड़ें</button></div>':'')+'</div></div><div class="notice">एक ही बार में कई Practice Sets और जितने चाहें MCQ paste करके सेव करें।</div>';
  };
  const oldPageContent=pageContent;pageContent=function(){if(page==='Chapter Practice')return chapterPracticePage();return oldPageContent()};
- const oldRender=render;render=function(){oldRender();if(page==='Chapter Practice'){const f=document.getElementById('chapterPracticeForm');if(f)f.onsubmit=e=>{e.preventDefault();const d=new FormData(f);let score=0;const review=activeQuestions.map((q,i)=>{const v=d.get('cp'+i);const chosen=v===null?null:Number(v);const correct=chosen===Number(q.a);if(correct)score++;return {q:q.q,o:q.o,a:Number(q.a),e:q.e||'',chosen,correct}});const pct=Math.round(score/activeQuestions.length*100);const wrong=review.filter(q=>!q.correct);localStorage.setItem(attemptKey(activeSetIndex),JSON.stringify({score,total:activeQuestions.length,pct,at:Date.now(),review,wrong}));const items=readWrong();wrong.forEach(q=>{const id=wrongId(q);const existing=items.findIndex(x=>x.id===id);const item={id,q:q.q,o:q.o,a:q.a,e:q.e,chapter:activeChapterName,set:setNameForWrong()};if(existing>=0)items[existing]=item;else items.push(item)});writeWrong(items);page='Chapter Detail';renderNav();render();toast('टेस्ट सेव हो गया। Result और गलत प्रश्न नीचे देखें।')}};
- };
+
  // Student Wrong Questions / Error Notebook (saved locally per signed-in student on this device).
  const wrongKey=()=> 'online_coaching_wrong_questions_'+String(window.studentIdentity||user||'student').toLowerCase();
  const readWrong=()=>{try{return JSON.parse(localStorage.getItem(wrongKey())||'[]')}catch(e){return []}};
@@ -84,40 +83,13 @@
   return priorPageContent();
  };
  window.markWrongQuestionDone=function(i){const items=readWrong();items.splice(i,1);writeWrong(items);render();toast('प्रश्न Revision Notebook से हटाया गया।')};
- const priorRender=render;
- render=function(){
-  priorRender();
-  if(page==='Chapter Practice'){
-   const f=document.getElementById('chapterPracticeForm');if(!f)return;
-   f.onsubmit=e=>{
-    e.preventDefault();
-    const d=new FormData(f),items=readWrong();let score=0;
-    const course=courses[activeCourseIndex],subject=course&&course.subjects.find(x=>x.name===activeSubjectName);
-    activeQuestions.forEach((q,i)=>{
-     const chosen=d.get('cp'+i);if(chosen===null)return;const correct=Number(chosen)===Number(q.a);
-     const id=wrongId(q),existing=items.findIndex(x=>x.id===id);
-     if(correct){score++;if(existing>=0)items.splice(existing,1)}
-     else{
-      const entry={id,q:q.q,o:q.o,a:q.a,e:q.e||'',course:course?.name||'',subject:subject?.name||'',chapter:activeChapterName||'',setName:normalizedSet(currentChapter()?.practiceSets[activeSetIndex]||{}).name||''};
-      if(existing>=0)items[existing]=entry;else items.push(entry);
-     }
-    });
-    writeWrong(items);
-    const pct=Math.round(score/activeQuestions.length*100);
-    const wrongForSet=activeQuestions.filter((q,i)=>{const chosen=d.get('cp'+i);return chosen!==null&&Number(chosen)!==Number(q.a)}).map(q=>({q:q.q,o:q.o,a:Number(q.a),e:q.e||''}));
-    const review=activeQuestions.map((q,i)=>({q:q.q,o:q.o,a:Number(q.a),e:q.e||'',chosen:d.get('cp'+i)===null?null:Number(d.get('cp'+i)),correct:d.get('cp'+i)!==null&&Number(d.get('cp'+i))===Number(q.a)}));
-    localStorage.setItem(attemptKey(activeSetIndex),JSON.stringify({score,total:activeQuestions.length,skipped:review.filter(q=>q.chosen===null).length,pct,at:Date.now(),wrong:wrongForSet,review}));
-    page='Chapter Detail';renderNav();render();toast('टेस्ट जमा हो गया। छोड़े गए प्रश्न: '+review.filter(q=>q.chosen===null).length+'; Result सेव है।');return;
-    document.getElementById('chapterPracticeResult').innerHTML='<div class="card" style="margin-top:14px"><h2>आपका Result: '+score+'/'+activeQuestions.length+' ('+pct+'%)</h2><p class="muted">गलत प्रश्न आपकी Wrong Questions Revision Notebook में सेव कर दिए गए हैं। सही किए गए पुराने प्रश्न Notebook से हटा दिए गए हैं।</p>'+activeQuestions.map((q,i)=>'<div class="quizq"><b>'+(i+1)+'. '+displayQuestionText(q.q)+'</b><p>सही उत्तर: '+escQ(q.o[q.a])+'</p><p class="muted">'+escQ(q.e||'')+'</p></div>').join('')+'<button class="btn secondary" onclick="go(\'Wrong Questions\')">Wrong Questions Revision खोलें ('+items.length+')</button></div>';
-   };
-  }
- };
 
  // Single capture-phase submit controller: always prevents native form navigation.
  document.addEventListener('submit',function(ev){
   const form=ev.target;
   if(!form||form.id!=='chapterPracticeForm')return;
-  ev.preventDefault();ev.stopImmediatePropagation();
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
   try{
    const data=new FormData(form),items=readWrong();let score=0;
    const course=courses[activeCourseIndex],subject=course&&course.subjects.find(x=>x.name===activeSubjectName);
@@ -136,11 +108,11 @@
    const skipped=review.filter(x=>x.chosen===null).length;
    const pct=Math.round(score/activeQuestions.length*100);
    localStorage.setItem(attemptKey(activeSetIndex),JSON.stringify({score,total:activeQuestions.length,skipped,pct,at:Date.now(),wrong:wrongForSet,review}));
-   page='Chapter Detail';
-   if(typeof renderNav==='function')renderNav();
-   if(typeof render==='function')render();
-   toast('टेस्ट जमा हो गया। सही: '+score+' · गलत: '+wrongForSet.length+' · छोड़े गए: '+skipped);
-  }catch(err){console.error('Practice test submit failed',err);toast('Result सेव नहीं हो पाया। कृपया दोबारा कोशिश करें।')}
+   const result=document.getElementById('chapterPracticeResult');
+   form.style.display='none';
+   if(result)result.innerHTML='<div class="card" style="margin-top:14px"><h2>आपका Result: '+score+'/'+activeQuestions.length+' ('+pct+'%)</h2><p class="muted">सही: '+score+' · गलत: '+wrongForSet.length+' · छोड़े गए: '+skipped+'</p>'+review.map((q,i)=>'<div class="quizq"><b>'+(i+1)+'. '+displayQuestionText(q.q)+'</b><p>'+(q.chosen===null?'आपने यह प्रश्न छोड़ दिया।':('आपका उत्तर: '+escQ(q.o[q.chosen])))+'</p><p><b>सही उत्तर:</b> '+escQ(q.o[q.a])+'</p><p class="muted">'+escQ(q.e||'')+'</p></div>').join('')+'<button class="btn secondary" type="button" onclick="page=\'Chapter Detail\';renderNav();render()">Back to Chapter</button> <button class="btn" type="button" onclick="page=\'Wrong Questions\';renderNav();render()">Wrong Questions खोलें</button></div>';
+   toast('टेस्ट जमा हो गया। छोड़े गए प्रश्न: '+skipped);
+  }catch(err){console.error('Chapter test submit failed',err);toast('Result सेव नहीं हो पाया। कृपया दोबारा कोशिश करें।')}
  },true);
 
 })();
