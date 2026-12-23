@@ -221,39 +221,37 @@ pageContent=function(){if(page==='Course Detail')return courseDetailPage();if(pa
 
 
 <script>
-/* Mobile/browser Back navigation inside the coaching app. */
+/* Keep Android/browser Back inside the single-page coaching app. */
 (function(){
-  function snapshot(){
-    return {
-      ocApp:true,
-      page:typeof page==='string'?page:'Dashboard',
-      activeCourseIndex:typeof activeCourseIndex==='number'?activeCourseIndex:-1,
-      activeSubjectName:typeof activeSubjectName==='string'?activeSubjectName:'',
-      activeChapterName:typeof activeChapterName==='string'?activeChapterName:''
-    };
+  function appState(){
+    return {ocApp:true,page:typeof page==='string'?page:'Dashboard',
+      course:typeof activeCourseIndex==='number'?activeCourseIndex:-1,
+      subject:typeof activeSubjectName==='string'?activeSubjectName:'',
+      chapter:typeof activeChapterName==='string'?activeChapterName:''};
   }
-  function restore(s){
-    if(!s||!s.ocApp)return;
-    if(typeof page!=='undefined')page=s.page||'Dashboard';
-    if(typeof activeCourseIndex!=='undefined')activeCourseIndex=Number.isInteger(s.activeCourseIndex)?s.activeCourseIndex:-1;
-    if(typeof activeSubjectName!=='undefined')activeSubjectName=s.activeSubjectName||'';
-    if(typeof activeChapterName!=='undefined')activeChapterName=s.activeChapterName||'';
+  function showPage(next){
+    page=next;
     if(typeof renderNav==='function')renderNav();
     if(typeof render==='function')render();
   }
+  function backInsideApp(){
+    if(page==='Chapter Practice'){showPage('Chapter Detail');return;}
+    if(page==='Chapter Detail'){showPage('Subject Detail');return;}
+    if(page==='Subject Detail'){showPage('Course Detail');return;}
+    if(page==='Course Detail'){showPage(role==='Student'?'My Courses':'Manage Courses');return;}
+    if(page==='Wrong Questions'){showPage('Dashboard');return;}
+    if(page!=='Dashboard'){showPage('Dashboard');return;}
+    // At the app home screen, keep the app open rather than exiting the site.
+    showPage('Dashboard');
+  }
   try{
-    if(!history.state||!history.state.ocApp)history.replaceState(snapshot(),'','#app');
-    const wrap=(name)=>{const original=window[name];if(typeof original!=='function'||original.__ocBackWrapped)return;
-      const wrapped=function(){history.pushState(snapshot(),'','#app');return original.apply(this,arguments)};
-      wrapped.__ocBackWrapped=true;window[name]=wrapped;
-    };
-    ['go','openCourse','openSubject','openChapter','openChapterPractice'].forEach(wrap);
-    window.addEventListener('popstate',function(event){
-      if(event.state&&event.state.ocApp){restore(event.state);return;}
-      history.pushState(snapshot(),'','#app');
-      restore(snapshot());
+    history.replaceState(appState(),'','#app');
+    history.pushState({ocAppGuard:true},'','#app');
+    window.addEventListener('popstate',function(){
+      backInsideApp();
+      history.pushState({ocAppGuard:true},'','#app');
     });
-  }catch(e){console.warn('App back navigation could not initialize',e);}
+  }catch(e){console.warn('Back navigation setup failed',e);}
 })();
 </script>
 </body></html>
