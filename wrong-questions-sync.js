@@ -18,12 +18,12 @@ const config = {
 const app = getApps().length ? getApps()[0] : initializeApp(config);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const KEY = "oc_practice_v1";
+function storageKey() { return "online_coaching_wrong_questions_" + String(window.studentIdentity || "student").toLowerCase(); }
 let currentUid = null;
 let syncing = false;
 
 function readLocal() {
-  try { return JSON.parse(localStorage.getItem(KEY) || "[]"); }
+  try { return JSON.parse(localStorage.getItem(storageKey()) || "[]"); }
   catch (_) { return []; }
 }
 function idFor(question) {
@@ -49,7 +49,7 @@ async function syncLocalToCloud() {
     for (const q of items) {
       const id = idFor(q.q);
       jobs.push(setDoc(doc(db, "wrongQuestions", id), {
-        userId: currentUid, question: q.q, options: q.o,
+        userId: currentUid, ...q, question: q.q, options: q.o,
         correctIndex: q.a, explanation: q.e, updatedAt: serverTimestamp()
       }));
     }
@@ -66,12 +66,12 @@ async function loadCloudToLocal() {
     const snap = await getDocs(query(collection(db, "wrongQuestions"), where("userId", "==", currentUid)));
     const cloud = snap.docs.map(row => {
       const d = row.data();
-      return { q: d.question, o: d.options, a: d.correctIndex, e: d.explanation };
+      return { ...d, q: d.question || d.q, o: d.options || d.o, a: d.correctIndex ?? d.a, e: d.explanation || d.e };
     }).filter(q => q.q && Array.isArray(q.o));
     const merged = new Map();
     for (const q of cloud) merged.set(q.q, q);
     for (const q of readLocal()) if (!merged.has(q.q)) merged.set(q.q, q);
-    localStorage.setItem(KEY, JSON.stringify(Array.from(merged.values())));
+    localStorage.setItem(storageKey(), JSON.stringify(Array.from(merged.values())));
     await syncLocalToCloud();
     if (typeof window.render === "function" && window.page === "Wrong Questions") window.render();
   } catch (e) {
@@ -81,5 +81,6 @@ async function loadCloudToLocal() {
 window.addEventListener("oc-wrong-questions-updated", syncLocalToCloud);
 onAuthStateChanged(auth, user => {
   currentUid = user ? user.uid : null;
+  if (user) window.studentIdentity = String(user.email || window.studentIdentity || "student").toLowerCase();
   if (currentUid) loadCloudToLocal();
 });
