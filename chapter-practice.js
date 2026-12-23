@@ -113,22 +113,34 @@
   }
  };
 
- // Reliable capture-phase save: runs even if another submit handler renders the result.
+ // Single capture-phase submit controller: always prevents native form navigation.
  document.addEventListener('submit',function(ev){
   const form=ev.target;
   if(!form||form.id!=='chapterPracticeForm')return;
+  ev.preventDefault();ev.stopImmediatePropagation();
   try{
-   const data=new FormData(form),items=readWrong();
+   const data=new FormData(form),items=readWrong();let score=0;
    const course=courses[activeCourseIndex],subject=course&&course.subjects.find(x=>x.name===activeSubjectName);
-   activeQuestions.forEach((q,i)=>{
-    const chosen=data.get('cp'+i);if(chosen===null)return;const correct=Number(chosen)===Number(q.a);
+   const review=activeQuestions.map((q,i)=>{
+    const raw=data.get('cp'+i),chosen=raw===null?null:Number(raw),correct=chosen!==null&&chosen===Number(q.a);
     const id=wrongId(q),at=items.findIndex(x=>x.id===id);
-    if(correct){if(at>=0)items.splice(at,1);return;}
-    const entry={id,q:q.q,o:q.o,a:Number(q.a),e:q.e||'',course:course?.name||'',subject:subject?.name||'',chapter:activeChapterName||'',setName:normalizedSet(currentChapter()?.practiceSets[activeSetIndex]||{}).name||''};
-    if(at>=0)items[at]=entry;else items.push(entry);
+    if(correct){score++;if(at>=0)items.splice(at,1)}
+    else if(chosen!==null){
+     const entry={id,q:q.q,o:q.o,a:Number(q.a),e:q.e||'',course:course?.name||'',subject:subject?.name||'',chapter:activeChapterName||'',setName:normalizedSet(currentChapter()?.practiceSets[activeSetIndex]||{}).name||''};
+     if(at>=0)items[at]=entry;else items.push(entry);
+    }
+    return {q:q.q,o:q.o,a:Number(q.a),e:q.e||'',chosen,correct};
    });
    writeWrong(items);
-  }catch(err){console.error('Wrong Questions save failed',err);}
+   const wrongForSet=review.filter(x=>x.chosen!==null&&!x.correct).map(x=>({q:x.q,o:x.o,a:x.a,e:x.e}));
+   const skipped=review.filter(x=>x.chosen===null).length;
+   const pct=Math.round(score/activeQuestions.length*100);
+   localStorage.setItem(attemptKey(activeSetIndex),JSON.stringify({score,total:activeQuestions.length,skipped,pct,at:Date.now(),wrong:wrongForSet,review}));
+   page='Chapter Detail';
+   if(typeof renderNav==='function')renderNav();
+   if(typeof render==='function')render();
+   toast('टेस्ट जमा हो गया। सही: '+score+' · गलत: '+wrongForSet.length+' · छोड़े गए: '+skipped);
+  }catch(err){console.error('Practice test submit failed',err);toast('Result सेव नहीं हो पाया। कृपया दोबारा कोशिश करें।')}
  },true);
 
 })();
