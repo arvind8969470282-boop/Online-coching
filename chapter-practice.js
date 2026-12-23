@@ -31,7 +31,7 @@
   const ch=currentChapter();if(!ch)return;
   const name='Practice Set '+(ch.practiceSets.length+1);
   makeOverlay(name+' में प्रश्न Paste करें','बस मेरे दिए हुए पूरे प्रश्न एक साथ Paste करें। नाम अपने आप सेट हो जाएगा। हर प्रश्न एक लाइन में होगा: प्रश्न | विकल्प A | विकल्प B | विकल्प C | विकल्प D | सही विकल्प 1-4 | व्याख्या','यहाँ पूरा प्रश्न सेट Paste करें…','Import करें',raw=>{
-   const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
    const questions=lines.filter(x=>!/^#SET\\s*:/i.test(x)).map((line,i)=>parseQuestion(line,i+1));
    if(!questions.length)throw new Error('कम-से-कम एक प्रश्न Paste करें।');
    ch.practiceSets.push({name,questions});saveSaved();render();toast(name+' तैयार · '+questions.length+' प्रश्न');
