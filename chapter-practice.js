@@ -8,6 +8,9 @@
   return ch;
  }
  function normalizedSet(p){return typeof p==='string'?{name:p,questions:[]}:p;}
+ function attemptKey(i){return 'oc_attempt_'+String(window.studentIdentity||user||'student').toLowerCase()+'_'+[activeCourseIndex,activeSubjectName,activeChapterName,i].join('_')}
+ function readAttempt(i){try{return JSON.parse(localStorage.getItem(attemptKey(i))||'null')}catch(e){return null}}
+
  function makeOverlay(title,help,placeholder,button,onSave){
   const old=document.getElementById('bulkMcqOverlay');if(old)old.remove();
   const wrap=document.createElement('div');wrap.id='bulkMcqOverlay';
@@ -50,7 +53,7 @@
  window.openChapterPractice=function(i){
   const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[i]);if(!set)return;
   if(!Array.isArray(set.questions)||!set.questions.length){toast('इस set में अभी MCQ नहीं हैं।');return}
-  activeSetIndex=i;activeQuestions=set.questions;page='Chapter Practice';renderNav();render();
+  activeSetIndex=i;const done=readAttempt(i);if(done){toast('यह Practice Set पहले ही पूरा किया जा चुका है। नीचे Result और गलत प्रश्न देखें।');return}activeQuestions=set.questions;page='Chapter Practice';renderNav();render();
  };
  function chapterPracticePage(){
   const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[activeSetIndex]);if(!set)return '<div class="card">Practice set नहीं मिला।</div>';
@@ -59,7 +62,7 @@
  chapterDetailPage=function(){
   const c=courses[activeCourseIndex],s=c&&c.subjects.find(x=>x.name===activeSubjectName),ch=currentChapter();if(!ch)return subjectDetailPage();
   ch.materials=Array.isArray(ch.materials)?ch.materials:[];const canEdit=role!=='Student';
-  const sets=ch.practiceSets.map((p,i)=>{const obj=normalizedSet(p),n=Array.isArray(obj.questions)?obj.questions.length:0;return '<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><b>'+escQ(obj.name)+'</b><div class="muted">'+n+' MCQ</div></div>'+(n?'<button class="btn secondary" onclick="openChapterPractice('+i+')">Open Test</button>':(canEdit?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">प्रश्न जोड़ें</button>':'<span class="muted">प्रश्न उपलब्ध नहीं</span>'))+'</div>'}).join('');
+  const sets=ch.practiceSets.map((p,i)=>{const obj=normalizedSet(p),n=Array.isArray(obj.questions)?obj.questions.length:0,done=role==='Student'?readAttempt(i):null;return '<div style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row"><div><b>'+escQ(obj.name)+'</b><div class="muted">'+n+' MCQ'+(done?' · <b style="color:#16845b">✓ Attempted / पूरा</b>':' · अभी बाकी')+'</div></div>'+(n?(done?'<span class="tag">Completed</span>':'<button class="btn secondary" onclick="openChapterPractice('+i+')">Open Test</button>'):(canEdit?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">प्रश्न जोड़ें</button>':'<span class="muted">प्रश्न उपलब्ध नहीं</span>'))+'</div>'+(done?'<div class="muted" style="margin-top:8px">स्कोर: '+done.score+'/'+done.total+' ('+done.pct+'%) · '+new Date(done.at).toLocaleString('hi-IN')+'</div>'+(done.wrong&&done.wrong.length?'<div style="margin-top:8px"><b>गलत प्रश्न और व्याख्या ('+done.wrong.length+')</b>'+done.wrong.map((q,j)=>'<div class="quizq"><b>'+(j+1)+'. '+displayQuestionText(q.q)+'</b><p><b>सही उत्तर:</b> '+escQ(q.o[q.a])+'</p><p class="muted">'+escQ(q.e||'')+'</p></div>').join('')+'</div>':'<p class="muted" style="margin-top:8px">बहुत बढ़िया! इस टेस्ट में कोई गलत उत्तर नहीं है।</p>'):'')+'</div>'}).join('');
   return '<div class="welcome"><div><button class="btn ghost" onclick="openSubject(c.subjects.indexOf(s))">← Back to Chapters</button><h1>'+escQ(ch.name)+'</h1><div class="muted">'+escQ(s.name)+' · '+escQ(c.cls)+'</div></div></div><div class="coursegrid"><div class="card"><h2>📚 Study Materials</h2>'+(ch.materials.length?ch.materials.map(m=>'<p>• '+escQ(m)+'</p>').join(''):'<p class="muted">अभी material नहीं जोड़ा गया।</p>')+(canEdit?'<button class="btn secondary" onclick="addChapterMaterial()">＋ Add Material title</button>':'')+'</div><div class="card"><h2>✍️ Practice Sets</h2>'+(sets||'<p class="muted">अभी practice set नहीं जोड़ा गया।</p>')+(canEdit?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" onclick="addPracticeSet()">＋ Practice Set जोड़ें</button></div>':'')+'</div></div><div class="notice">एक ही बार में कई Practice Sets और जितने चाहें MCQ paste करके सेव करें।</div>';
  };
  const oldPageContent=pageContent;pageContent=function(){if(page==='Chapter Practice')return chapterPracticePage();return oldPageContent()};
@@ -100,6 +103,9 @@
     });
     writeWrong(items);
     const pct=Math.round(score/activeQuestions.length*100);
+    const wrongForSet=activeQuestions.filter((q,i)=>{const chosen=d.get('cp'+i);return chosen===null||Number(chosen)!==Number(q.a)}).map(q=>({q:q.q,o:q.o,a:Number(q.a),e:q.e||''}));
+    localStorage.setItem(attemptKey(activeSetIndex),JSON.stringify({score,total:activeQuestions.length,pct,at:Date.now(),wrong:wrongForSet}));
+    page='Chapter Detail';renderNav();render();toast('टेस्ट पूरा हुआ। अब यह Attempted दिखेगा और गलत प्रश्न नीचे मिलेंगे।');return;
     document.getElementById('chapterPracticeResult').innerHTML='<div class="card" style="margin-top:14px"><h2>आपका Result: '+score+'/'+activeQuestions.length+' ('+pct+'%)</h2><p class="muted">गलत प्रश्न आपकी Wrong Questions Revision Notebook में सेव कर दिए गए हैं। सही किए गए पुराने प्रश्न Notebook से हटा दिए गए हैं।</p>'+activeQuestions.map((q,i)=>'<div class="quizq"><b>'+(i+1)+'. '+displayQuestionText(q.q)+'</b><p>सही उत्तर: '+escQ(q.o[q.a])+'</p><p class="muted">'+escQ(q.e||'')+'</p></div>').join('')+'<button class="btn secondary" onclick="go(\'Wrong Questions\')">Wrong Questions Revision खोलें ('+items.length+')</button></div>';
    };
   }
