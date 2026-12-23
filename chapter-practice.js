@@ -105,4 +105,22 @@
   }
  };
 
+ // Reliable capture-phase save: runs even if another submit handler renders the result.
+ document.addEventListener('submit',function(ev){
+  const form=ev.target;
+  if(!form||form.id!=='chapterPracticeForm')return;
+  try{
+   const data=new FormData(form),items=readWrong();
+   const course=courses[activeCourseIndex],subject=course&&course.subjects.find(x=>x.name===activeSubjectName);
+   activeQuestions.forEach((q,i)=>{
+    const chosen=data.get('cp'+i),correct=chosen!==null&&Number(chosen)===Number(q.a);
+    const id=wrongId(q),at=items.findIndex(x=>x.id===id);
+    if(correct){if(at>=0)items.splice(at,1);return;}
+    const entry={id,q:q.q,o:q.o,a:Number(q.a),e:q.e||'',course:course?.name||'',subject:subject?.name||'',chapter:activeChapterName||'',setName:normalizedSet(currentChapter()?.practiceSets[activeSetIndex]||{}).name||''};
+    if(at>=0)items[at]=entry;else items.push(entry);
+   });
+   writeWrong(items);
+  }catch(err){console.error('Wrong Questions save failed',err);}
+ },true);
+
 })();
