@@ -158,7 +158,7 @@ window.logout=async()=>{try{await signOut(auth);location.reload();}catch(e){show
 </script>
 <script src="teacher-management.js"></script>\n<script src="practice-system.js"></script>
 
-<script type="module" src="wrong-questions-sync.js"></script>
+<script type="module" src="wrong-questions-sync.js?v=20261223b"></script>
 
 <script>
 /* Course navigation: course -> subject -> chapter -> materials / practice sets. */
@@ -217,6 +217,6 @@ function addPracticeSet(){const n=prompt('Practice set का नाम लि�
 const previousPageContent=pageContent;
 pageContent=function(){if(page==='Course Detail')return courseDetailPage();if(page==='Subject Detail')return subjectDetailPage();if(page==='Chapter Detail')return chapterDetailPage();return previousPageContent()};
 </script>
-<script src="chapter-practice.js?v=20261223g"></script>
+<script src="chapter-practice.js?v=20261223h"></script>
 
 </body></html>
