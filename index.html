@@ -247,4 +247,36 @@ pageContent=function(){if(page==='Course Detail')return courseDetailPage();if(pa
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
 })();
 </script>
+
+<style>
+.app-backbar{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+.app-backbar button{background:#fff;border:1px solid #dfe5ef;color:#2866d7;border-radius:10px;padding:10px 14px;font-weight:700;box-shadow:0 2px 7px #1b3b6b0d}
+</style>
+<script>
+/* Always-visible in-app back button for mobile navigation. */
+(function(){
+  window.appGoBack=function(){
+    if(page==='Chapter Practice') page='Chapter Detail';
+    else if(page==='Chapter Detail') page='Subject Detail';
+    else if(page==='Subject Detail') page='Course Detail';
+    else if(page==='Course Detail') page=(role==='Student'?'My Courses':'Manage Courses');
+    else if(page==='Wrong Questions') page='Dashboard';
+    else if(page!=='Dashboard') page='Dashboard';
+    if(typeof renderNav==='function')renderNav();
+    if(typeof render==='function')render();
+    window.scrollTo(0,0);
+  };
+  const originalRender=window.render;
+  window.render=function(){
+    originalRender.apply(this,arguments);
+    const main=document.getElementById('main');
+    const app=document.getElementById('appView');
+    if(!main||!app||app.classList.contains('hide')||page==='Dashboard')return;
+    if(!main.querySelector('.app-backbar')){
+      main.insertAdjacentHTML('afterbegin','<div class="app-backbar"><button type="button" onclick="appGoBack()">← वापस जाएँ</button></div>');
+    }
+  };
+})();
+</script>
+
 </body></html>
