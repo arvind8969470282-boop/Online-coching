@@ -221,61 +221,34 @@ pageContent=function(){if(page==='Course Detail')return courseDetailPage();if(pa
 
 
 <script>
-/* Android Chrome back-button guard: always restore history before app rendering. */
+/* Use the Android/browser Back button to move between app screens. */
 (function(){
-  function guard(){try{history.pushState({onlineCoachingGuard:true},'',location.pathname+location.search+'#app');}catch(e){}}
-  function goBackInside(){
-    try{
-      if(page==='Chapter Practice') page='Chapter Detail';
-      else if(page==='Chapter Detail') page='Subject Detail';
-      else if(page==='Subject Detail') page='Course Detail';
-      else if(page==='Course Detail') page=(typeof role!=='undefined'&&role==='Student')?'My Courses':'Manage Courses';
-      else if(page==='Wrong Questions') page='Dashboard';
-      else if(page!=='Dashboard') page='Dashboard';
-      if(typeof renderNav==='function') renderNav();
-      if(typeof render==='function') render();
-    }catch(err){console.warn('In-app back navigation:',err);}
-  }
-  function install(){
-    try{history.replaceState({onlineCoachingRoot:true},'',location.pathname+location.search+'#app');guard();}catch(e){}
-    window.addEventListener('popstate',function(){
-      guard();
-      goBackInside();
-    },false);
-    window.addEventListener('pageshow',function(){if(!location.hash)guard();},false);
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
-})();
-</script>
-
-<style>
-.app-backbar{display:flex;align-items:center;gap:10px;margin:0 0 14px}
-.app-backbar button{background:#fff;border:1px solid #dfe5ef;color:#2866d7;border-radius:10px;padding:10px 14px;font-weight:700;box-shadow:0 2px 7px #1b3b6b0d}
-</style>
-<script>
-/* Always-visible in-app back button for mobile navigation. */
-(function(){
-  window.appGoBack=function(){
-    if(page==='Chapter Practice') page='Chapter Detail';
-    else if(page==='Chapter Detail') page='Subject Detail';
-    else if(page==='Subject Detail') page='Course Detail';
-    else if(page==='Course Detail') page=(role==='Student'?'My Courses':'Manage Courses');
-    else if(page==='Wrong Questions') page='Dashboard';
-    else if(page!=='Dashboard') page='Dashboard';
-    if(typeof renderNav==='function')renderNav();
-    if(typeof render==='function')render();
-    window.scrollTo(0,0);
-  };
+  let lastPage=null;
+  let handlingPop=false;
   const originalRender=window.render;
   window.render=function(){
-    originalRender.apply(this,arguments);
-    const main=document.getElementById('main');
-    const app=document.getElementById('appView');
-    if(!main||!app||app.classList.contains('hide')||page==='Dashboard')return;
-    if(!main.querySelector('.app-backbar')){
-      main.insertAdjacentHTML('afterbegin','<div class="app-backbar"><button type="button" onclick="appGoBack()">← वापस जाएँ</button></div>');
+    if(typeof page!=='undefined'){
+      if(lastPage===null){
+        lastPage=page;
+        try{history.replaceState({onlineCoachingPage:page},'',location.pathname+location.search+'#app');}catch(e){}
+      }else if(page!==lastPage&&!handlingPop){
+        lastPage=page;
+        try{history.pushState({onlineCoachingPage:page},'',location.pathname+location.search+'#app');}catch(e){}
+      }
     }
+    return originalRender.apply(this,arguments);
   };
+  window.addEventListener('popstate',function(event){
+    const target=event.state&&event.state.onlineCoachingPage;
+    if(target&&typeof page!=='undefined'){
+      handlingPop=true;
+      page=target;
+      lastPage=target;
+      if(typeof renderNav==='function')renderNav();
+      originalRender.call(window);
+      handlingPop=false;
+    }
+  });
 })();
 </script>
 
