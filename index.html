@@ -221,37 +221,30 @@ pageContent=function(){if(page==='Course Detail')return courseDetailPage();if(pa
 
 
 <script>
-/* Keep Android/browser Back inside the single-page coaching app. */
+/* Android Chrome back-button guard: always restore history before app rendering. */
 (function(){
-  function appState(){
-    return {ocApp:true,page:typeof page==='string'?page:'Dashboard',
-      course:typeof activeCourseIndex==='number'?activeCourseIndex:-1,
-      subject:typeof activeSubjectName==='string'?activeSubjectName:'',
-      chapter:typeof activeChapterName==='string'?activeChapterName:''};
+  function guard(){try{history.pushState({onlineCoachingGuard:true},'',location.pathname+location.search+'#app');}catch(e){}}
+  function goBackInside(){
+    try{
+      if(page==='Chapter Practice') page='Chapter Detail';
+      else if(page==='Chapter Detail') page='Subject Detail';
+      else if(page==='Subject Detail') page='Course Detail';
+      else if(page==='Course Detail') page=(typeof role!=='undefined'&&role==='Student')?'My Courses':'Manage Courses';
+      else if(page==='Wrong Questions') page='Dashboard';
+      else if(page!=='Dashboard') page='Dashboard';
+      if(typeof renderNav==='function') renderNav();
+      if(typeof render==='function') render();
+    }catch(err){console.warn('In-app back navigation:',err);}
   }
-  function showPage(next){
-    page=next;
-    if(typeof renderNav==='function')renderNav();
-    if(typeof render==='function')render();
-  }
-  function backInsideApp(){
-    if(page==='Chapter Practice'){showPage('Chapter Detail');return;}
-    if(page==='Chapter Detail'){showPage('Subject Detail');return;}
-    if(page==='Subject Detail'){showPage('Course Detail');return;}
-    if(page==='Course Detail'){showPage(role==='Student'?'My Courses':'Manage Courses');return;}
-    if(page==='Wrong Questions'){showPage('Dashboard');return;}
-    if(page!=='Dashboard'){showPage('Dashboard');return;}
-    // At the app home screen, keep the app open rather than exiting the site.
-    showPage('Dashboard');
-  }
-  try{
-    history.replaceState(appState(),'','#app');
-    history.pushState({ocAppGuard:true},'','#app');
+  function install(){
+    try{history.replaceState({onlineCoachingRoot:true},'',location.pathname+location.search+'#app');guard();}catch(e){}
     window.addEventListener('popstate',function(){
-      backInsideApp();
-      history.pushState({ocAppGuard:true},'','#app');
-    });
-  }catch(e){console.warn('Back navigation setup failed',e);}
+      guard();
+      goBackInside();
+    },false);
+    window.addEventListener('pageshow',function(){if(!location.hash)guard();},false);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
 })();
 </script>
 </body></html>
