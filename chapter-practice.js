@@ -84,6 +84,14 @@
  };
  window.markWrongQuestionDone=function(i){const items=readWrong();items.splice(i,1);writeWrong(items);render();toast('प्रश्न Revision Notebook से हटाया गया।')};
 
+ window.showChapterResultFilter=function(filter){
+  const wrap=document.getElementById('chapterResultQuestions');if(!wrap)return;
+  wrap.querySelectorAll('[data-result-status]').forEach(card=>{card.style.display=(filter==='all'||card.getAttribute('data-result-status')===filter)?'block':'none'});
+  const names={all:'सभी प्रश्न',correct:'सही उत्तर वाले प्रश्न',wrong:'गलत उत्तर वाले प्रश्न',skipped:'छोड़े गए प्रश्न'};
+  let heading=document.getElementById('chapterResultFilterHeading');
+  if(!heading){heading=document.createElement('h3');heading.id='chapterResultFilterHeading';wrap.parentNode.insertBefore(heading,wrap)}
+  heading.textContent=names[filter]||names.all;
+ };
  // Single capture-phase submit controller: always prevents native form navigation.
  document.addEventListener('submit',function(ev){
   const form=ev.target;
@@ -110,7 +118,7 @@
    localStorage.setItem(attemptKey(activeSetIndex),JSON.stringify({score,total:activeQuestions.length,skipped,pct,at:Date.now(),wrong:wrongForSet,review}));
    const result=document.getElementById('chapterPracticeResult');
    form.style.display='none';
-   if(result)result.innerHTML='<div class="card" style="margin-top:14px"><h2>आपका Result: '+score+'/'+activeQuestions.length+' ('+pct+'%)</h2><p class="muted">सही: '+score+' · गलत: '+wrongForSet.length+' · छोड़े गए: '+skipped+'</p>'+review.map((q,i)=>'<div class="quizq"><b>'+(i+1)+'. '+displayQuestionText(q.q)+'</b><p>'+(q.chosen===null?'आपने यह प्रश्न छोड़ दिया।':('आपका उत्तर: '+escQ(q.o[q.chosen])))+'</p><p><b>सही उत्तर:</b> '+escQ(q.o[q.a])+'</p><p class="muted">'+escQ(q.e||'')+'</p></div>').join('')+'<button class="btn secondary" type="button" onclick="page=\'Chapter Detail\';renderNav();render()">Back to Chapter</button> <button class="btn" type="button" onclick="page=\'Wrong Questions\';renderNav();render()">Wrong Questions खोलें</button></div>';
+   if(result)result.innerHTML='<div class="card" style="margin-top:14px"><h2>आपका Result: '+score+'/'+activeQuestions.length+' ('+pct+'%)</h2><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0"><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'all\')">कुल प्रश्न: '+activeQuestions.length+'</button><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'correct\')">सही उत्तर: '+score+'</button><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'wrong\')">गलत उत्तर: '+wrongForSet.length+'</button><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'skipped\')">छोड़े गए: '+skipped+'</button><div style="grid-column:1/-1;text-align:center;padding:12px;border-radius:10px;background:#eef4ff;font-weight:700">प्राप्त प्रतिशत: '+pct+'%</div></div><div id="chapterResultQuestions">'+review.map((q,i)=>'<div class="quizq" data-result-status="'+(q.chosen===null?'skipped':q.correct?'correct':'wrong')+'"><b>'+(i+1)+'. '+displayQuestionText(q.q)+'</b><p>'+(q.chosen===null?'आपने यह प्रश्न छोड़ दिया।':('आपका उत्तर: '+escQ(q.o[q.chosen])))+'</p><p><b>सही उत्तर:</b> '+escQ(q.o[q.a])+'</p><p class="muted">'+escQ(q.e||'')+'</p></div>').join('')+'</div><button class="btn secondary" type="button" onclick="page=\'Chapter Detail\';renderNav();render()">Back to Chapter</button> <button class="btn" type="button" onclick="page=\'Wrong Questions\';renderNav();render()">Wrong Questions खोलें</button></div>';
    toast('टेस्ट जमा हो गया। छोड़े गए प्रश्न: '+skipped);
   }catch(err){console.error('Chapter test submit failed',err);toast('Result सेव नहीं हो पाया। कृपया दोबारा कोशिश करें।')}
  },true);
