@@ -156,7 +156,7 @@ onAuthStateChanged(auth,async(user)=>{
 const oldLogout=window.logout;
 window.logout=async()=>{try{await signOut(auth);location.reload();}catch(e){showMessage(friendlyError(e),true);if(oldLogout)oldLogout();}};
 </script>
-<script src="teacher-management.js"></script>\n<script src="practice-system.js?v=20261223submitfix"></script>
+<script src="teacher-management.js"></script>\n<script src="practice-system.js?v=20261223skipanswers"></script>
 
 <script type="module" src="wrong-questions-sync.js?v=20261223b"></script>
 
