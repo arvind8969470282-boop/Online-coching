@@ -219,4 +219,41 @@ pageContent=function(){if(page==='Course Detail')return courseDetailPage();if(pa
 </script>
 <script src="chapter-practice.js?v=20261223h"></script>
 
+
+<script>
+/* Mobile/browser Back navigation inside the coaching app. */
+(function(){
+  function snapshot(){
+    return {
+      ocApp:true,
+      page:typeof page==='string'?page:'Dashboard',
+      activeCourseIndex:typeof activeCourseIndex==='number'?activeCourseIndex:-1,
+      activeSubjectName:typeof activeSubjectName==='string'?activeSubjectName:'',
+      activeChapterName:typeof activeChapterName==='string'?activeChapterName:''
+    };
+  }
+  function restore(s){
+    if(!s||!s.ocApp)return;
+    if(typeof page!=='undefined')page=s.page||'Dashboard';
+    if(typeof activeCourseIndex!=='undefined')activeCourseIndex=Number.isInteger(s.activeCourseIndex)?s.activeCourseIndex:-1;
+    if(typeof activeSubjectName!=='undefined')activeSubjectName=s.activeSubjectName||'';
+    if(typeof activeChapterName!=='undefined')activeChapterName=s.activeChapterName||'';
+    if(typeof renderNav==='function')renderNav();
+    if(typeof render==='function')render();
+  }
+  try{
+    if(!history.state||!history.state.ocApp)history.replaceState(snapshot(),'','#app');
+    const wrap=(name)=>{const original=window[name];if(typeof original!=='function'||original.__ocBackWrapped)return;
+      const wrapped=function(){history.pushState(snapshot(),'','#app');return original.apply(this,arguments)};
+      wrapped.__ocBackWrapped=true;window[name]=wrapped;
+    };
+    ['go','openCourse','openSubject','openChapter','openChapterPractice'].forEach(wrap);
+    window.addEventListener('popstate',function(event){
+      if(event.state&&event.state.ocApp){restore(event.state);return;}
+      history.pushState(snapshot(),'','#app');
+      restore(snapshot());
+    });
+  }catch(e){console.warn('App back navigation could not initialize',e);}
+})();
+</script>
 </body></html>
