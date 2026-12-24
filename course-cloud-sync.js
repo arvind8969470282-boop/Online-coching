@@ -154,6 +154,23 @@ async function loadPublishedCourses(includeDrafts) {
   return ordered(loaded);
 }
 
+/* Preserve this device's current course data before cloud data replaces it. */
+function backupLocalCoursesBeforeCloudLoad() {
+  const localCourses = safeArray(window.__ocGetCourses?.());
+  if (!localCourses.length) return true;
+  try {
+    const snapshot = JSON.stringify({
+      savedAt: new Date().toISOString(),
+      courses: localCourses
+    });
+    localStorage.setItem("oc_courses_pre_cloud_backup_v1", snapshot);
+    return localStorage.getItem("oc_courses_pre_cloud_backup_v1") === snapshot;
+  } catch (error) {
+    console.error("Local course backup failed:", error);
+    return false;
+  }
+}
+
 let syncTimer = null, syncRunning = false, syncAgain = false;
 function scheduleAdminSync() {
   if (syncTimer) clearTimeout(syncTimer);
@@ -185,7 +202,11 @@ async function prepareSignedInUser(user) {
       await uploadAllCourses();
     } else {
       const loaded = await loadPublishedCourses(isAdmin);
-      if (loaded.length) window.__ocSetCourses?.(loaded);
+      if (!backupLocalCoursesBeforeCloudLoad()) {
+        throw new Error("इस मोबाइल का पुराना course data सुरक्षित नहीं हो पाया; cloud data लोड नहीं किया गया।");
+      }
+      // Students must never fall back to stale device-local courses when cloud has no published courses.
+      if (loaded.length || !isAdmin) window.__ocSetCourses?.(loaded);
     }
     if (isAdmin) {
       const originalSave = window.saveSaved;
