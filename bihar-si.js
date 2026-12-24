@@ -101,14 +101,15 @@
    const obj=typeof p==='string'?{name:p,questions:[]}:p;
    const count=Array.isArray(obj.questions)?obj.questions.length:0;
    const done=role==='Student'&&typeof readBiharAttempt==='function'?readBiharAttempt(i):null;
-   const attempt=role==='Student'&&window.viewChapterResult&&localStorage.getItem('oc_attempt_'+String(window.studentIdentity||user||'student').toLowerCase()+'_'+[activeCourseIndex,activeSubjectName,activeChapterName,i].join('_'));
-   let status='';
-   try{const a=attempt?JSON.parse(attempt):null;if(a)status=' · Attempted: '+a.score+'/'+a.total;}catch(e){}
+   let attemptData=null;
+   try{const raw=role==='Student'?localStorage.getItem('oc_attempt_'+String(window.studentIdentity||user||'student').toLowerCase()+'_'+[activeCourseIndex,activeSubjectName,activeChapterName,i].join('_')):null;const parsed=raw?JSON.parse(raw):null;attemptData=Array.isArray(parsed)?(parsed[parsed.length-1]||null):parsed;}catch(e){}
+   const attempt=!!attemptData;
+   let status=attempt?' · Attempted: '+attemptData.score+'/'+attemptData.total:'';
+
    return '<div class="card" style="margin:10px 0"><div class="row"><div><h3>'+esc(obj.name||('Practice Set '+(i+1)))+'</h3><p class="muted">'+count+' प्रश्न'+status+'</p></div><span class="tag">'+(obj.published===true?'Published':(isAdmin()?'Draft':'Practice'))+'</span></div><div class="row" style="margin-top:12px;flex-wrap:wrap">'+
     (isAdmin()?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">＋ प्रश्न जोड़ें</button><button class="btn secondary" onclick="cleanupDuplicateSetQuestions('+i+')">Duplicate प्रश्न हटाएँ</button>':'')+
     (isAdmin()&&obj.published!==true?'<button class="btn" onclick="publishBiharSet('+i+')">Publish Set</button>':'')+
-    (count?'<button class="btn" onclick="openChapterPractice('+i+',true)">'+(attempt?'Result / Reattempt':'Start Test →')+'</button>':'<span class="muted">प्रश्न Admin द्वारा जोड़े जाने बाकी हैं।</span>')+
-    (attempt?'<button class="btn secondary" onclick="viewChapterResult('+i+')">View Result</button>':'')+
+    (count?(attempt?'<button class="btn secondary" onclick="viewChapterResult('+i+')">View Results</button><button class="btn" onclick="openChapterPractice('+i+',true)">Reattempt →</button>':'<button class="btn" onclick="openChapterPractice('+i+')">Start Test →</button>'):'<span class="muted">प्रश्न Admin द्वारा जोड़े जाने बाकी हैं।</span>')+
     '</div></div>';
   }).join('');
   return header(esc(ch.name),'Series · '+esc(s.name),'openSubject(courses[activeCourseIndex].subjects.indexOf(courses[activeCourseIndex].subjects.find(x=>x.name===activeSubjectName)))','')+
