@@ -217,6 +217,18 @@ function addPracticeSet(){const n=prompt('Practice set का नाम लि�
 const previousPageContent=pageContent;
 pageContent=function(){if(page==='Course Detail')return courseDetailPage();if(page==='Subject Detail')return subjectDetailPage();if(page==='Chapter Detail')return chapterDetailPage();return previousPageContent()};
 </script>
+<script>
+/* Backward-compatible navigation helper for older admin dialogs/buttons. */
+if(typeof window.appGoBack!=='function'){
+ window.appGoBack=function(target){
+  const backMap={'Chapter Detail':'Subject Detail','Subject Detail':'Course Detail','Course Detail':'Dashboard','Chapter Practice':'Chapter Detail','Chapter Result':'Chapter Detail'};
+  const next=typeof target==='string'&&target.trim()?target.trim():(backMap[page]||'Dashboard');
+  page=next;
+  if(typeof renderNav==='function')renderNav();
+  if(typeof render==='function')render();
+ };
+}
+</script>
 <script src="chapter-practice.js?v=20261224testbookcards1"></script>
 
 
