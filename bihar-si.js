@@ -32,7 +32,7 @@
  function isBiharCourse(){return activeCourseIndex>=0&&courses[activeCourseIndex]&&courses[activeCourseIndex].biharSiSection===true}
  function isAdmin(){return role==='Admin'}
  function header(title,subtitle,back,action){
-  return '<div class="welcome"><div><h1>'+title+'</h1><div class="muted">'+subtitle+'</div></div>'+(action||'')+'</div>';
+  return '<div class="welcome"><div>'+(back?'<button class="btn ghost" style="margin-bottom:12px" onclick="'+back+'">← वापस जाएँ</button>':'')+'<h1>'+title+'</h1><div class="muted">'+subtitle+'</div></div>'+(action||'')+'</div>';
  }
  function coursePage(){
   const c=courses[activeCourseIndex];
