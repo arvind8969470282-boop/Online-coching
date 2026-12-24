@@ -27,8 +27,11 @@
  function displayQuestionText(value){return escQ(String(value||'').replace(/^\s*\d+[.)]\s*/,''));}
 
  function questionFingerprint(q){
-  const clean=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/^(?:प्रश्न\s*)?(?:q(?:uestion)?\s*)?\d+\s*[.)\-:：、]\s*/i,'').replace(/[\s\p{P}\p{S}]+/gu,'').trim();
-  return clean(q&&q.q)+'|'+(Array.isArray(q&&q.o)?q.o.map(clean).join('|'):'');
+  const clean=v=>String(v??'').normalize('NFKC').toLowerCase()
+   .replace(/^(?:प्रश्न\s*)?(?:q(?:uestion)?\s*)?\d+\s*[.)\-:：、]\s*/i,'')
+   .replace(/[\s\p{P}\p{S}]+/gu,'').trim();
+  // A repeated question stem is a duplicate even if its option order differs.
+  return clean(q&&q.q);
  }
  function removeDuplicateQuestions(list){
   const seen=new Set(),unique=[];
@@ -70,6 +73,11 @@
  window.openChapterPractice=function(i,force){
   const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[i]);if(!set)return;
   if(!Array.isArray(set.questions)||!set.questions.length){toast('इस set में अभी MCQ नहीं हैं।');return}
+  const cleaned=removeDuplicateQuestions(set.questions);
+  if(cleaned.removed){
+   set.questions=cleaned.questions;ch.practiceSets[i]=set;saveSaved();
+   toast(cleaned.removed+' दोहराए गए प्रश्न हटाए गए। अब '+cleaned.questions.length+' अलग प्रश्न हैं।');
+  }
   activeSetIndex=i;const done=readAttempt(i);if(done&&!force){toast('यह टेस्ट पहले Attempted है। Result नीचे देखें या Reattempt दबाएँ।');return}activeQuestions=set.questions;page='Chapter Practice';renderNav();render();
  };
  function chapterPracticePage(){
