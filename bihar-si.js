@@ -40,7 +40,7 @@
    '<div class="card"><h3>अपनी तैयारी शुरू करें</h3><p class="muted">विषय चुनें → Series खोलें → Practice Set हल करें। हर सेट Admin की अनुमति से ही प्रकाशित होगा।</p><div class="grid">'+
    '<div class="stat"><div class="label">कुल विषय</div><strong>'+c.subjects.length+'</strong></div>'+
    '<div class="stat"><div class="label">कुल Series</div><strong>'+c.subjects.reduce((n,s)=>n+s.chapters.length,0)+'</strong></div>'+
-   '<div class="stat"><div class="label">कंट्रोल</div><strong>Admin</strong></div></div></div>'+
+   (isAdmin()?'<div class="stat"><div class="label">कंट्रोल</div><strong>Admin</strong></div>':'')+'</div></div>'+
    '<div class="sectionhead"><h2>विषय / Subjects</h2></div><div class="coursegrid">'+c.subjects.map((s,i)=>
     '<div class="card"><h3>📘 '+esc(s.name)+'</h3><p class="muted">'+s.chapters.length+' Series</p><button class="btn secondary" onclick="openSubject('+i+')">Series देखें →</button></div>'
    ).join('')+'</div>';
