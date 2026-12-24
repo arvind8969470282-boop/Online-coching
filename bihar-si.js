@@ -94,9 +94,10 @@
  };
  const oldDashboard=dashboard;
  dashboard=function(){
-  const html=oldDashboard.apply(this,arguments);
+  // Add Bihar SI to the existing courses array BEFORE rendering the original dashboard.
+  // The existing courseCards() then displays it alongside all other course cards.
   ensureBiharCourse();
-  return html+'<div class="sectionhead"><h2>Competitive Exams</h2></div><div class="card" style="border:1px solid var(--line)"><div class="row" style="align-items:center"><div style="font-size:34px">🛡️</div><div style="flex:1"><h3 style="margin:0">Bihar SI Preparation</h3><p class="muted" style="margin:5px 0">विषयवार Series और Practice Sets</p></div><button class="btn" onclick="openCourse('+ensureBiharCourse()+')">Open Bihar SI →</button></div></div>';
+  return oldDashboard.apply(this,arguments);
  };
  const oldPageContent=pageContent;
  pageContent=function(){
