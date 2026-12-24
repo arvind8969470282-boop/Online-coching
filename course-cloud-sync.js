@@ -59,7 +59,7 @@ async function writeCourse(course, courseIndex) {
   const subjects = safeArray(course.subjects);
   const subjectEntries = subjects.map((subject, subjectIndex) => ({
     id: idAt("subject", subjectIndex),
-    data: { name: String(subject.name || ""), order: subjectIndex }
+    data: { name: String(subject.name || ""), demoMarker: String(subject.demoMarker || ""), order: subjectIndex }
   }));
   await replaceCollection(collection(db, "courses", courseId, "subjects"), subjectEntries);
 
@@ -70,6 +70,7 @@ async function writeCourse(course, courseIndex) {
       id: idAt("chapter", chapterIndex),
       data: {
         name: String(chapter.name || ""),
+        demoMarker: String(chapter.demoMarker || ""),
         materials: safeArray(chapter.materials).map(String),
         order: chapterIndex
       }
@@ -85,7 +86,8 @@ async function writeCourse(course, courseIndex) {
           id: idAt("set", setIndex),
           data: {
             name: String(set.name || ("Practice Set " + (setIndex + 1))),
-            published: course.biharSiSection === true ? set.published === true : true,
+            demoMarker: String(set.demoMarker || ""),
+            published: set.published === true,
             order: setIndex
           }
         };
