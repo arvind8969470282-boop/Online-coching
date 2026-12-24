@@ -1,0 +1,19 @@
+name: Bihar SI module checks
+on:
+  pull_request:
+    paths:
+      - 'bihar-si.js'
+      - 'index.html'
+      - '.github/workflows/bihar-si-check.yml'
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check Bihar SI JavaScript syntax
+        run: node --check bihar-si.js
