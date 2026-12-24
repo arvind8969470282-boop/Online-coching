@@ -27,7 +27,7 @@
  function displayQuestionText(value){return escQ(String(value||'').replace(/^\s*\d+[.)]\s*/,''));}
 
  function questionFingerprint(q){
-  const clean=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'').trim();
+  const clean=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/^(?:प्रश्न\\s*)?(?:q(?:uestion)?\\s*)?\\d+\\s*[.)\\-:：、]\\s*/i,'').replace(/[\\s\\p{P}\\p{S}]+/gu,'').trim();
   return clean(q&&q.q)+'|'+(Array.isArray(q&&q.o)?q.o.map(clean).join('|'):'');
  }
  function removeDuplicateQuestions(list){
