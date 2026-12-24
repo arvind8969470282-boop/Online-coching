@@ -3,7 +3,7 @@
 import { getApps } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
-  getFirestore, collection, doc, getDocs, query, where, writeBatch, serverTimestamp
+  getFirestore, collection, doc, getDocs, query, where, writeBatch, serverTimestamp, setDoc
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const ADMIN_UID = "g358wyVzErfgHmWItaM4mQEOqCz1";
@@ -43,8 +43,7 @@ async function replaceCollection(ref, entries) {
 
 async function writeCourse(course, courseIndex) {
   const courseId = idAt("course", courseIndex);
-  await import("https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js").then(async ({setDoc}) => {
-    await setDoc(doc(db, "courses", courseId), {
+  await setDoc(doc(db, "courses", courseId), {
       name: String(course.name || ""),
       cls: String(course.cls || ""),
       teacher: String(course.teacher || ""),
@@ -56,7 +55,6 @@ async function writeCourse(course, courseIndex) {
       order: courseIndex,
       updatedAt: serverTimestamp()
     });
-  });
 
   const subjects = safeArray(course.subjects);
   const subjectEntries = subjects.map((subject, subjectIndex) => ({
