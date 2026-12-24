@@ -77,7 +77,7 @@
   return header(esc(ch.name),'Series · '+esc(s.name),'openSubject(courses[activeCourseIndex].subjects.indexOf(courses[activeCourseIndex].subjects.find(x=>x.name===activeSubjectName)))','')+
    '<div class="card"><h3>Practice Sets</h3><p class="muted">इस Series के सभी टेस्ट यहाँ मिलेंगे। प्रश्न केवल Admin जोड़ेगा और Publish करेगा।</p>'+
    (isAdmin()?'<button class="btn" onclick="addPracticeSet()">＋ नया Practice Set बनाएँ / MCQ Import करें</button>':'')+'</div>'+
-   (sets||'<div class="card empty">अभी कोई Practice Set उपलब्ध नहीं है।</div>');
+   (sets||'<div class="card empty">अभी कोई Practice Set उपलब्ध नहीं है। Admin के Publish करने के बाद यहाँ दिखाई देंगे।</div>');
  }
  window.publishBiharSet=function(i){
   if(!isAdmin()||!isBiharCourse())return;
