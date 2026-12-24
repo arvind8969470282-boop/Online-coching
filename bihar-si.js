@@ -18,17 +18,9 @@
  function ensureBiharCourse(){
   let i=courses.findIndex(c=>c&&c.biharSiSection===true);
   if(i<0){
-   const legacy=courses.findIndex(c=>c&&/bihar\s*si/i.test(String(c.name||'')+' '+String(c.cls||'')));
-   if(legacy>=0){
-    i=legacy;courses[i].biharSiSection=true;
-    courses[i].name='Bihar SI – Complete Preparation';courses[i].cls='Bihar SI';
-    courses[i].icon='🛡️';courses[i].type='Free';
-    if(!Array.isArray(courses[i].subjects)||!courses[i].subjects.length)
-     courses[i].subjects=SUBJECTS.map(name=>({name,chapters:[]}));
-   }else{
-    i=courses.length;
-    courses.push({biharSiSection:true,name:'Bihar SI – Complete Preparation',cls:'Bihar SI',teacher:'Online Coaching',type:'Free',progress:0,icon:'🛡️',subjects:SUBJECTS.map(name=>({name,chapters:[]}))});
-   }
+   // Keep this feature isolated: never rename or repurpose an existing course.
+   i=courses.length;
+   courses.push({biharSiSection:true,name:'Bihar SI – Complete Preparation',cls:'Bihar SI',teacher:'Online Coaching',type:'Free',progress:0,icon:'🛡️',subjects:SUBJECTS.map(name=>({name,chapters:[]}))});
    if(typeof saveSaved==='function')saveSaved();
   }
   const c=courses[i];
