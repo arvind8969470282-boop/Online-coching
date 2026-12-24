@@ -32,15 +32,15 @@
  function isBiharCourse(){return activeCourseIndex>=0&&courses[activeCourseIndex]&&courses[activeCourseIndex].biharSiSection===true}
  function isAdmin(){return role==='Admin'}
  function header(title,subtitle,back,action){
-  return '<div class="welcome"><div><button class="btn ghost" onclick="'+back+'">← वापस जाएँ</button><h1>'+title+'</h1><div class="muted">'+subtitle+'</div></div>'+(action||'')+'</div>';
+  return '<div class="welcome"><div><h1>'+title+'</h1><div class="muted">'+subtitle+'</div></div>'+(action||'')+'</div>';
  }
  function coursePage(){
   const c=courses[activeCourseIndex];
   return header('🛡️ Bihar SI','Bihar Police Sub Inspector · विषयवार तैयारी','go(\'Dashboard\')','')+
-   '<div class="card"><h3>अपनी तैयारी शुरू करें</h3><p class="muted">विषय चुनें → Series खोलें → Practice Set हल करें। हर सेट Admin की अनुमति से ही प्रकाशित होगा।</p><div class="grid">'+
+   '<div class="card"><h3>अपनी तैयारी शुरू करें</h3><p class="muted">विषय चुनें → Series खोलें → Practice Set हल करें।</p><div class="grid">'+
    '<div class="stat"><div class="label">कुल विषय</div><strong>'+c.subjects.length+'</strong></div>'+
    '<div class="stat"><div class="label">कुल Series</div><strong>'+c.subjects.reduce((n,s)=>n+s.chapters.length,0)+'</strong></div>'+
-   (isAdmin()?'<div class="stat"><div class="label">कंट्रोल</div><strong>Admin</strong></div>':'')+'</div></div>'+
+   '</div></div>'+
    '<div class="sectionhead"><h2>विषय / Subjects</h2></div><div class="coursegrid">'+c.subjects.map((s,i)=>
     '<div class="card"><h3>📘 '+esc(s.name)+'</h3><p class="muted">'+s.chapters.length+' Series</p><button class="btn secondary" onclick="openSubject('+i+')">Series देखें →</button></div>'
    ).join('')+'</div>';
@@ -75,7 +75,7 @@
     '</div></div>';
   }).join('');
   return header(esc(ch.name),'Series · '+esc(s.name),'openSubject(courses[activeCourseIndex].subjects.indexOf(courses[activeCourseIndex].subjects.find(x=>x.name===activeSubjectName)))','')+
-   '<div class="card"><h3>Practice Sets</h3><p class="muted">इस Series के सभी टेस्ट यहाँ मिलेंगे। प्रश्न केवल Admin जोड़ेगा और Publish करेगा।</p>'+
+   '<div class="card"><h3>Practice Sets</h3><p class="muted">इस Series के सभी Practice Sets यहाँ मिलेंगे।</p>'+
    (isAdmin()?'<button class="btn" onclick="addPracticeSet()">＋ नया Practice Set बनाएँ / MCQ Import करें</button>':'')+'</div>'+
    (sets||'<div class="card empty">अभी कोई Practice Set उपलब्ध नहीं है। Admin के Publish करने के बाद यहाँ दिखाई देंगे।</div>');
  }
