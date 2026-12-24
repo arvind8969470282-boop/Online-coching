@@ -68,7 +68,7 @@
    let status='';
    try{const a=attempt?JSON.parse(attempt):null;if(a)status=' · Attempted: '+a.score+'/'+a.total;}catch(e){}
    return '<div class="card" style="margin:10px 0"><div class="row"><div><h3>'+esc(obj.name||('Practice Set '+(i+1)))+'</h3><p class="muted">'+count+' प्रश्न'+status+'</p></div><span class="tag">'+(obj.published===true?'Published':(isAdmin()?'Draft':'Practice'))+'</span></div><div class="row" style="margin-top:12px;flex-wrap:wrap">'+
-    (isAdmin()?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">＋ प्रश्न जोड़ें</button>':'')+
+    (isAdmin()?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">＋ प्रश्न जोड़ें</button><button class="btn secondary" onclick="cleanupDuplicateSetQuestions('+i+')">Duplicate प्रश्न हटाएँ</button>':'')+
     (isAdmin()&&obj.published!==true?'<button class="btn" onclick="publishBiharSet('+i+')">Publish Set</button>':'')+
     (count?'<button class="btn" onclick="openChapterPractice('+i+',true)">'+(attempt?'Result / Reattempt':'Start Test →')+'</button>':'<span class="muted">प्रश्न Admin द्वारा जोड़े जाने बाकी हैं।</span>')+
     (attempt?'<button class="btn secondary" onclick="viewChapterResult('+i+')">View Result</button>':'')+
