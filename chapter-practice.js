@@ -9,7 +9,7 @@
  }
  function normalizedSet(p){return typeof p==='string'?{name:p,questions:[]}:p;}
  function attemptKey(i){return 'oc_attempt_'+String(window.studentIdentity||user||'student').toLowerCase()+'_'+[activeCourseIndex,activeSubjectName,activeChapterName,i].join('_')}
- function readAttempt(i){try{return JSON.parse(localStorage.getItem(attemptKey(i))||'null')}catch(e){return null}}
+ function readAttempts(i){try{const v=JSON.parse(localStorage.getItem(attemptKey(i))||'null');return Array.isArray(v)?v:(v?[v]:[])}catch(e){return []}}\n function readAttempt(i){const a=readAttempts(i);return a.length?a[a.length-1]:null}
 
  function makeOverlay(title,help,placeholder,button,onSave){
   const old=document.getElementById('bulkMcqOverlay');if(old)old.remove();
@@ -90,7 +90,7 @@
    set.questions=cleaned.questions;ch.practiceSets[i]=set;saveSaved();
    toast(cleaned.removed+' दोहराए गए प्रश्न हटाए गए। अब '+cleaned.questions.length+' अलग प्रश्न हैं।');
   }
-  activeSetIndex=i;const done=readAttempt(i);if(done){toast('यह टेस्ट पहले ही Attempted है। अपना Result देखने के लिए View Results दबाएँ।');return}activeQuestions=set.questions;page='Chapter Practice';renderNav();render();
+  activeSetIndex=i;const done=readAttempt(i);if(done&&!force){toast('यह टेस्ट पहले Attempted है। View Results या Reattempt चुनें।');return}activeQuestions=set.questions;page='Chapter Practice';renderNav();render();
  };
  function chapterPracticePage(){
   const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[activeSetIndex]);if(!set)return '<div class="card">Practice set नहीं मिला।</div>';
@@ -113,7 +113,7 @@
   const sets=ch.practiceSets.map((p,i)=>{
    const obj=normalizedSet(p),n=Array.isArray(obj.questions)?obj.questions.length:0,done=role==='Student'?readAttempt(i):null;
    const setTitle=/^#SET\\s*:/i.test(String(obj.name||''))?'Practice Set '+(i+1):obj.name;
-   return '<div class="card" style="margin:10px 0;padding:16px"><div class="row" style="align-items:flex-start"><div><h3 style="margin:0 0 7px">'+escQ(setTitle)+'</h3><div class="muted">'+n+' MCQ · '+(done?'✓ Attempted / पूरा':'अभी बाकी')+'</div>'+(done?'<div class="muted" style="margin-top:8px">स्कोर: '+done.score+'/'+done.total+' ('+done.pct+'%) · '+new Date(done.at).toLocaleString('hi-IN')+'</div>':'')+'</div>'+(canEdit?'<span class="tag">Admin Set</span>':'')+'</div><div class="row" style="margin-top:14px;flex-wrap:wrap">'+(n?(done?'<button class="btn secondary" onclick="viewChapterResult('+i+')">View Results</button>':'<button class="btn" onclick="openChapterPractice('+i+')">Start Test →</button>'):'<span class="muted">प्रश्न उपलब्ध नहीं</span>')+(canEdit?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">प्रश्न जोड़ें</button><button type="button" class="btn secondary" onclick="window.cleanupDuplicateSetQuestions('+i+')">Duplicate प्रश्न हटाएँ</button>':'')+'</div></div>';
+   return '<div class="card" style="margin:10px 0;padding:16px"><div class="row" style="align-items:flex-start"><div><h3 style="margin:0 0 7px">'+escQ(setTitle)+'</h3><div class="muted">'+n+' MCQ · '+(done?'✓ Attempted / पूरा':'अभी बाकी')+'</div>'+(done?'<div class="muted" style="margin-top:8px">स्कोर: '+done.score+'/'+done.total+' ('+done.pct+'%) · '+new Date(done.at).toLocaleString('hi-IN')+'</div>':'')+'</div>'+(canEdit?'<span class="tag">Admin Set</span>':'')+'</div><div class="row" style="margin-top:14px;flex-wrap:wrap">'+(n?(done?'<button class="btn secondary" onclick="viewChapterResult('+i+')">View Results</button><button class="btn" onclick="openChapterPractice('+i+',true)">Reattempt →</button>':'<button class="btn" onclick="openChapterPractice('+i+')">Start Test →</button>'):'<span class="muted">प्रश्न उपलब्ध नहीं</span>')+(canEdit?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">प्रश्न जोड़ें</button><button type="button" class="btn secondary" onclick="window.cleanupDuplicateSetQuestions('+i+')">Duplicate प्रश्न हटाएँ</button>':'')+'</div></div>';
   }).join('');
   return '<div class="welcome"><div><button class="btn ghost" onclick="openSubject(c.subjects.indexOf(s))">← Back to Chapters</button><h1>'+escQ(ch.name)+'</h1><div class="muted">'+escQ(s.name)+' · '+escQ(c.cls)+'</div></div></div><div class="coursegrid"><div class="card"><h2>📚 Study Materials</h2>'+(ch.materials.length?ch.materials.map(m=>'<p>• '+escQ(m)+'</p>').join(''):'<p class="muted">अभी material नहीं जोड़ा गया।</p>')+(canEdit?'<button class="btn secondary" onclick="addChapterMaterial()">＋ Add Material title</button>':'')+'</div><div class="card"><h2>✍️ Practice Sets</h2>'+(sets||'<p class="muted">अभी practice set नहीं जोड़ा गया।</p>')+(canEdit?'<div style="margin-top:12px"><button class="btn" onclick="addPracticeSet()">＋ Practice Set जोड़ें</button></div>':'')+'</div></div>';
  };
@@ -151,7 +151,7 @@
   ev.preventDefault();
   ev.stopImmediatePropagation();
   try{
-   if(readAttempt(activeSetIndex)){form.style.display='none';toast('यह टेस्ट पहले ही Attempted है। दोबारा Submit नहीं किया जा सकता।');return;}\n   const data=new FormData(form),items=readWrong();let score=0;
+   const data=new FormData(form),items=readWrong();let score=0;
    const course=courses[activeCourseIndex],subject=course&&course.subjects.find(x=>x.name===activeSubjectName);
    const review=activeQuestions.map((q,i)=>{
     const raw=data.get('cp'+i),chosen=raw===null?null:Number(raw),correct=chosen!==null&&chosen===Number(q.a);
@@ -167,10 +167,10 @@
    const wrongForSet=review.filter(x=>x.chosen!==null&&!x.correct).map(x=>({q:x.q,o:x.o,a:x.a,e:x.e}));
    const skipped=review.filter(x=>x.chosen===null).length;
    const pct=Math.round(score/activeQuestions.length*100);
-   localStorage.setItem(attemptKey(activeSetIndex),JSON.stringify({score,total:activeQuestions.length,skipped,pct,at:Date.now(),wrong:wrongForSet,review}));
+   const attemptHistory=readAttempts(activeSetIndex);attemptHistory.push({score,total:activeQuestions.length,skipped,pct,at:Date.now(),wrong:wrongForSet,review});localStorage.setItem(attemptKey(activeSetIndex),JSON.stringify(attemptHistory));
    const result=document.getElementById('chapterPracticeResult');
    form.style.display='none';
-   if(result)result.innerHTML='<div class="card" style="margin-top:14px"><h2>आपका Result: '+score+'/'+activeQuestions.length+' ('+pct+'%)</h2><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0"><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'all\')">कुल प्रश्न: '+activeQuestions.length+'</button><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'correct\')">सही उत्तर: '+score+'</button><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'wrong\')">गलत उत्तर: '+wrongForSet.length+'</button><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'skipped\')">छोड़े गए: '+skipped+'</button><div style="grid-column:1/-1;text-align:center;padding:12px;border-radius:10px;background:#eef4ff;font-weight:700">प्राप्त प्रतिशत: '+pct+'%</div></div><div id="chapterResultQuestions">'+review.map((q,i)=>'<div class="quizq" data-result-status="'+(q.chosen===null?'skipped':q.correct?'correct':'wrong')+'"><b>'+(i+1)+'. '+displayQuestionText(q.q)+'</b><p>'+(q.chosen===null?'आपने यह प्रश्न छोड़ दिया।':('आपका उत्तर: '+escQ(q.o[q.chosen])))+'</p><p><b>सही उत्तर:</b> '+escQ(q.o[q.a])+'</p><p class="muted">'+escQ(q.e||'')+'</p></div>').join('')+'</div><button class="btn secondary" type="button" onclick="page=\'Chapter Detail\';renderNav();render()">Back to Chapter</button> <button class="btn" type="button" onclick="page=\'Wrong Questions\';renderNav();render()">Wrong Questions खोलें</button></div>';
+   if(result)result.innerHTML='<div class="card" style="margin-top:14px"><h2>आपका Result: '+score+'/'+activeQuestions.length+' ('+pct+'%)</h2><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0"><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'all\')">कुल प्रश्न: '+activeQuestions.length+'</button><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'correct\')">सही उत्तर: '+score+'</button><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'wrong\')">गलत उत्तर: '+wrongForSet.length+'</button><button type="button" class="btn secondary" onclick="showChapterResultFilter(\'skipped\')">छोड़े गए: '+skipped+'</button><div style="grid-column:1/-1;text-align:center;padding:12px;border-radius:10px;background:#eef4ff;font-weight:700">प्राप्त प्रतिशत: '+pct+'%</div></div><div id="chapterResultQuestions">'+review.map((q,i)=>'<div class="quizq" data-result-status="'+(q.chosen===null?'skipped':q.correct?'correct':'wrong')+'"><b>'+(i+1)+'. '+displayQuestionText(q.q)+'</b><p>'+(q.chosen===null?'आपने यह प्रश्न छोड़ दिया।':('आपका उत्तर: '+escQ(q.o[q.chosen])))+'</p><p><b>सही उत्तर:</b> '+escQ(q.o[q.a])+'</p><p class="muted">'+escQ(q.e||'')+'</p></div>').join('')+'</div><button class="btn secondary" type="button" onclick="page=\'Chapter Detail\';renderNav();render()">Back to Chapter</button> <button class="btn" type="button" onclick="openChapterPractice(activeSetIndex,true)">Reattempt →</button> <button class="btn" type="button" onclick="page=\'Wrong Questions\';renderNav();render()">Wrong Questions खोलें</button></div>';
    toast('टेस्ट जमा हो गया। छोड़े गए प्रश्न: '+skipped);
   }catch(err){console.error('Chapter test submit failed',err);toast('Result सेव नहीं हो पाया। कृपया दोबारा कोशिश करें।')}
  },true);
