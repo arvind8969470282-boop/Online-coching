@@ -68,15 +68,16 @@
   const ch=s&&s.chapters.find(x=>x.name===activeChapterName);
   if(!ch)return subjectPage();
   ch.practiceSets=Array.isArray(ch.practiceSets)?ch.practiceSets:[];
-  const sets=ch.practiceSets.map((p,i)=>{
+  const sets=ch.practiceSets.map((p,i)=>({p,i})).filter(({p})=>role!=='Student'||(p&&typeof p==='object'&&p.published===true)).map(({p,i})=>{
    const obj=typeof p==='string'?{name:p,questions:[]}:p;
    const count=Array.isArray(obj.questions)?obj.questions.length:0;
    const done=role==='Student'&&typeof readBiharAttempt==='function'?readBiharAttempt(i):null;
    const attempt=role==='Student'&&window.viewChapterResult&&localStorage.getItem('oc_attempt_'+String(window.studentIdentity||user||'student').toLowerCase()+'_'+[activeCourseIndex,activeSubjectName,activeChapterName,i].join('_'));
    let status='';
    try{const a=attempt?JSON.parse(attempt):null;if(a)status=' · Attempted: '+a.score+'/'+a.total;}catch(e){}
-   return '<div class="card" style="margin:10px 0"><div class="row"><div><h3>'+esc(obj.name||('Practice Set '+(i+1)))+'</h3><p class="muted">'+count+' प्रश्न'+status+'</p></div><span class="tag">Practice</span></div><div class="row" style="margin-top:12px;flex-wrap:wrap">'+
+   return '<div class="card" style="margin:10px 0"><div class="row"><div><h3>'+esc(obj.name||('Practice Set '+(i+1)))+'</h3><p class="muted">'+count+' प्रश्न'+status+'</p></div><span class="tag">'+(obj.published===true?'Published':(isAdmin()?'Draft':'Practice'))+'</span></div><div class="row" style="margin-top:12px;flex-wrap:wrap">'+
     (isAdmin()?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">＋ प्रश्न जोड़ें</button>':'')+
+    (isAdmin()&&obj.published!==true?'<button class="btn" onclick="publishBiharSet('+i+')">Publish Set</button>':'')+
     (count?'<button class="btn" onclick="openChapterPractice('+i+',true)">'+(attempt?'Result / Reattempt':'Start Test →')+'</button>':'<span class="muted">प्रश्न Admin द्वारा जोड़े जाने बाकी हैं।</span>')+
     (attempt?'<button class="btn secondary" onclick="viewChapterResult('+i+')">View Result</button>':'')+
     '</div></div>';
@@ -86,6 +87,12 @@
    (isAdmin()?'<button class="btn" onclick="addPracticeSet()">＋ नया Practice Set बनाएँ / MCQ Import करें</button>':'')+'</div>'+
    (sets||'<div class="card empty">अभी कोई Practice Set उपलब्ध नहीं है।</div>');
  }
+ window.publishBiharSet=function(i){
+  if(!isAdmin()||!isBiharCourse())return;
+  const c=courses[activeCourseIndex],s=c&&c.subjects.find(x=>x.name===activeSubjectName),ch=s&&s.chapters.find(x=>x.name===activeChapterName),set=ch&&ch.practiceSets[i];
+  if(!set||!Array.isArray(set.questions)||!set.questions.length){toast('पहले इस Set में प्रश्न जोड़ें।');return}
+  set.published=true;saveSaved();render();toast('Practice Set विद्यार्थियों के लिए Publish हो गया।');
+ };
  window.addBiharSeries=function(){
   if(!isAdmin()||!isBiharCourse())return;
   const c=courses[activeCourseIndex],s=c.subjects.find(x=>x.name===activeSubjectName);if(!s)return;
@@ -111,6 +118,10 @@
  const oldAddPracticeSet=window.addPracticeSet;
  window.addPracticeSet=function(){
   if(isBiharCourse()&&!isAdmin()){toast('Bihar SI के Practice Sets केवल Admin बना सकता है।');return}
+  if(isBiharCourse()){
+   const c=courses[activeCourseIndex],s=c&&c.subjects.find(x=>x.name===activeSubjectName),ch=s&&s.chapters.find(x=>x.name===activeChapterName);
+   if(ch){ch.practiceSets=Array.isArray(ch.practiceSets)?ch.practiceSets:[];ch.practiceSets.push=function(){const items=Array.from(arguments).map(x=>x&&typeof x==='object'?{...x,published:false}:x);return Array.prototype.push.apply(this,items);};}
+  }
   if(typeof oldAddPracticeSet==='function')return oldAddPracticeSet();
  };
  const oldAddQuestionsToSet=window.addQuestionsToSet;
