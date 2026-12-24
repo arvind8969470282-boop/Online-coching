@@ -41,7 +41,37 @@ service cloud.firestore {
     match /courses/{courseId} {
       allow read: if isTeacherOrAdmin()
         || (signedIn() && resource.data.published == true);
-      allow create, update, delete: if isTeacherOrAdmin();
+      allow create, update, delete: if isAdmin();
+
+      match /subjects/{subjectId} {
+        allow read: if isTeacherOrAdmin()
+          || (signedIn()
+            && get(/databases/$(database)/documents/courses/$(courseId)).data.published == true);
+        allow create, update, delete: if isAdmin();
+
+        match /chapters/{chapterId} {
+          allow read: if isTeacherOrAdmin()
+            || (signedIn()
+              && get(/databases/$(database)/documents/courses/$(courseId)).data.published == true);
+          allow create, update, delete: if isAdmin();
+
+          match /practiceSets/{setId} {
+            allow read: if isTeacherOrAdmin()
+              || (signedIn()
+                && get(/databases/$(database)/documents/courses/$(courseId)).data.published == true
+                && resource.data.published == true);
+            allow create, update, delete: if isAdmin();
+
+            match /questions/{questionId} {
+              allow read: if isTeacherOrAdmin()
+                || (signedIn()
+                  && get(/databases/$(database)/documents/courses/$(courseId)).data.published == true
+                  && get(/databases/$(database)/documents/courses/$(courseId)/subjects/$(subjectId)/chapters/$(chapterId)/practiceSets/$(setId)).data.published == true);
+              allow create, update, delete: if isAdmin();
+            }
+          }
+        }
+      }
     }
 
     // Tests: published questions may be read by students.
