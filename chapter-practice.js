@@ -27,7 +27,7 @@
  function displayQuestionText(value){return escQ(String(value||'').replace(/^\s*\d+[.)]\s*/,''));}
 
  function questionFingerprint(q){
-  const clean=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[\\s\\p{P}\\p{S}]+/gu,'').trim();
+  const clean=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'').trim();
   return clean(q&&q.q)+'|'+(Array.isArray(q&&q.o)?q.o.map(clean).join('|'):'');
  }
  function removeDuplicateQuestions(list){
@@ -45,11 +45,23 @@
   const ch=currentChapter();if(!ch)return;
   const name='Practice Set '+(ch.practiceSets.length+1);
   makeOverlay(name+' में प्रश्न Paste करें','बस मेरे दिए हुए पूरे प्रश्न एक साथ Paste करें। नाम अपने आप सेट हो जाएगा। हर प्रश्न एक लाइन में होगा: प्रश्न | विकल्प A | विकल्प B | विकल्प C | विकल्प D | सही विकल्प 1-4 | व्याख्या','यहाँ पूरा प्रश्न सेट Paste करें…','Import करें',raw=>{
-   const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),parsed=lines.map((line,j)=>parseQuestion(line,j+1));
+   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   const parsed=lines.filter(x=>!/^#SET\s*:/i.test(x)).map((line,i)=>parseQuestion(line,i+1));
+   const cleaned=removeDuplicateQuestions(parsed),questions=cleaned.questions;
+   if(!questions.length)throw new Error('कोई नया प्रश्न नहीं मिला। सभी प्रश्न Duplicate हैं।');
+   ch.practiceSets.push({name,questions});saveSaved();render();
+   toast(name+' तैयार · '+questions.length+' अलग प्रश्न · '+cleaned.removed+' Duplicate हटाए');
+  });
+ };
+ window.addQuestionsToSet=function(i){
+  const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[i]);if(!set)return;
+  makeOverlay('एक साथ MCQ जोड़ें','हर प्रश्न अलग लाइन में लिखें: प्रश्न | विकल्प A | विकल्प B | विकल्प C | विकल्प D | सही विकल्प (1-4) | व्याख्या','प्रश्न | विकल्प A | विकल्प B | विकल्प C | विकल्प D | 2 | व्याख्या','Save MCQs',raw=>{
+   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),parsed=lines.map((line,j)=>parseQuestion(line,j+1));
    const existing=Array.isArray(set.questions)?set.questions:[],cleaned=removeDuplicateQuestions(existing.concat(parsed));
    const added=cleaned.questions.length-existing.length;
    if(added<=0)throw new Error('कोई नया MCQ नहीं जुड़ा। Paste किए गए सभी प्रश्न पहले से मौजूद हैं।');
-   set.questions=cleaned.questions;ch.practiceSets[i]=set;saveSaved();render();toast(added+' नए MCQ जुड़े · '+(parsed.length-added)+' Duplicate नहीं जोड़े');
+   set.questions=cleaned.questions;ch.practiceSets[i]=set;saveSaved();render();
+   toast(added+' नए MCQ जुड़े · '+(parsed.length-added)+' Duplicate नहीं जोड़े');
   });
  };
  window.addManyPracticeSets=function(){toast('हर Practice Set अलग से जोड़ें।');};
