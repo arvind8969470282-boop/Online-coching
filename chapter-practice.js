@@ -26,6 +26,15 @@
  }
  function displayQuestionText(value){return escQ(String(value||'').replace(/^\s*\d+[.)]\s*/,''));}
 
+ function questionFingerprint(q){
+  const clean=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[\\s\\p{P}\\p{S}]+/gu,'').trim();
+  return clean(q&&q.q)+'|'+(Array.isArray(q&&q.o)?q.o.map(clean).join('|'):'');
+ }
+ function removeDuplicateQuestions(list){
+  const seen=new Set(),unique=[];
+  (Array.isArray(list)?list:[]).forEach(q=>{const key=questionFingerprint(q);if(!seen.has(key)){seen.add(key);unique.push(q)}});
+  return {questions:unique,removed:(Array.isArray(list)?list.length:0)-unique.length};
+ }
  function parseQuestion(line,lineNo){
   const p=line.split('|').map(x=>x.trim());
   if(p.length<6||p.length>7||p.slice(0,5).some(x=>!x)||!['1','2','3','4'].includes(p[5]))
@@ -36,20 +45,22 @@
   const ch=currentChapter();if(!ch)return;
   const name='Practice Set '+(ch.practiceSets.length+1);
   makeOverlay(name+' में प्रश्न Paste करें','बस मेरे दिए हुए पूरे प्रश्न एक साथ Paste करें। नाम अपने आप सेट हो जाएगा। हर प्रश्न एक लाइन में होगा: प्रश्न | विकल्प A | विकल्प B | विकल्प C | विकल्प D | सही विकल्प 1-4 | व्याख्या','यहाँ पूरा प्रश्न सेट Paste करें…','Import करें',raw=>{
-   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-   const questions=lines.filter(x=>!/^#SET\s*:/i.test(x)).map((line,i)=>parseQuestion(line,i+1));
-   if(!questions.length)throw new Error('कम-से-कम एक प्रश्न Paste करें।');
-   ch.practiceSets.push({name,questions});saveSaved();render();toast(name+' तैयार · '+questions.length+' प्रश्न');
-  });
- };
- window.addQuestionsToSet=function(i){
-  const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[i]);if(!set)return;
-  makeOverlay('एक साथ MCQ जोड़ें','हर प्रश्न अलग लाइन में लिखें: प्रश्न | विकल्प A | विकल्प B | विकल्प C | विकल्प D | सही विकल्प (1-4) | व्याख्या','प्रश्न | विकल्प A | विकल्प B | विकल्प C | विकल्प D | 2 | व्याख्या','Save MCQs',raw=>{
-   const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),questions=lines.map((line,j)=>parseQuestion(line,j+1));
-   set.questions=(Array.isArray(set.questions)?set.questions:[]).concat(questions);ch.practiceSets[i]=set;saveSaved();render();toast(questions.length+' MCQ एक साथ जोड़ दिए गए');
+   const lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),parsed=lines.map((line,j)=>parseQuestion(line,j+1));
+   const existing=Array.isArray(set.questions)?set.questions:[],cleaned=removeDuplicateQuestions(existing.concat(parsed));
+   const added=cleaned.questions.length-existing.length;
+   if(added<=0)throw new Error('कोई नया MCQ नहीं जुड़ा। Paste किए गए सभी प्रश्न पहले से मौजूद हैं।');
+   set.questions=cleaned.questions;ch.practiceSets[i]=set;saveSaved();render();toast(added+' नए MCQ जुड़े · '+(parsed.length-added)+' Duplicate नहीं जोड़े');
   });
  };
  window.addManyPracticeSets=function(){toast('हर Practice Set अलग से जोड़ें।');};
+ window.removeDuplicateQuestionsFromSet=function(i){
+  const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[i]);if(!set)return;
+  const cleaned=removeDuplicateQuestions(set.questions);
+  if(!cleaned.removed){toast('इस Set में Duplicate प्रश्न नहीं हैं।');return}
+  if(!window.confirm(cleaned.removed+' Duplicate प्रश्न हटाएँ? पहली बार आया प्रश्न रखा जाएगा।'))return;
+  set.questions=cleaned.questions;ch.practiceSets[i]=set;saveSaved();render();
+  toast(cleaned.removed+' Duplicate प्रश्न हटाए गए। अब '+cleaned.questions.length+' अलग प्रश्न हैं।');
+ };
  window.openChapterPractice=function(i,force){
   const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[i]);if(!set)return;
   if(!Array.isArray(set.questions)||!set.questions.length){toast('इस set में अभी MCQ नहीं हैं।');return}
@@ -73,7 +84,7 @@
   const sets=ch.practiceSets.map((p,i)=>{
    const obj=normalizedSet(p),n=Array.isArray(obj.questions)?obj.questions.length:0,done=role==='Student'?readAttempt(i):null;
    const setTitle=/^#SET\\s*:/i.test(String(obj.name||''))?'Practice Set '+(i+1):obj.name;
-   return '<div class="card" style="margin:10px 0;padding:16px"><div class="row" style="align-items:flex-start"><div><h3 style="margin:0 0 7px">'+escQ(setTitle)+'</h3><div class="muted">'+n+' MCQ · '+(done?'✓ Attempted / पूरा':'अभी बाकी')+'</div>'+(done?'<div class="muted" style="margin-top:8px">स्कोर: '+done.score+'/'+done.total+' ('+done.pct+'%) · '+new Date(done.at).toLocaleString('hi-IN')+'</div>':'')+'</div>'+(canEdit?'<span class="tag">Admin Set</span>':'')+'</div><div class="row" style="margin-top:14px;flex-wrap:wrap">'+(n?(done?'<button class="btn secondary" onclick="viewChapterResult('+i+')">View Results</button><button class="btn" onclick="openChapterPractice('+i+',true)">Reattempt Test →</button>':'<button class="btn" onclick="openChapterPractice('+i+')">Start Test →</button>'):(canEdit?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">प्रश्न जोड़ें</button>':'<span class="muted">प्रश्न उपलब्ध नहीं</span>'))+'</div></div>';
+   return '<div class="card" style="margin:10px 0;padding:16px"><div class="row" style="align-items:flex-start"><div><h3 style="margin:0 0 7px">'+escQ(setTitle)+'</h3><div class="muted">'+n+' MCQ · '+(done?'✓ Attempted / पूरा':'अभी बाकी')+'</div>'+(done?'<div class="muted" style="margin-top:8px">स्कोर: '+done.score+'/'+done.total+' ('+done.pct+'%) · '+new Date(done.at).toLocaleString('hi-IN')+'</div>':'')+'</div>'+(canEdit?'<span class="tag">Admin Set</span>':'')+'</div><div class="row" style="margin-top:14px;flex-wrap:wrap">'+(n?(done?'<button class="btn secondary" onclick="viewChapterResult('+i+')">View Results</button><button class="btn" onclick="openChapterPractice('+i+',true)">Reattempt Test →</button>':'<button class="btn" onclick="openChapterPractice('+i+')">Start Test →</button>'):'<span class="muted">प्रश्न उपलब्ध नहीं</span>'))+(canEdit&&n?'<button class="btn secondary" onclick="removeDuplicateQuestionsFromSet('+i+')">Duplicate हटाएँ</button><button class="btn secondary" onclick="addQuestionsToSet('+i+')">प्रश्न जोड़ें</button>':(canEdit?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">प्रश्न जोड़ें</button>':''))+'</div></div>';
   }).join('');
   return '<div class="welcome"><div><button class="btn ghost" onclick="openSubject(c.subjects.indexOf(s))">← Back to Chapters</button><h1>'+escQ(ch.name)+'</h1><div class="muted">'+escQ(s.name)+' · '+escQ(c.cls)+'</div></div></div><div class="coursegrid"><div class="card"><h2>📚 Study Materials</h2>'+(ch.materials.length?ch.materials.map(m=>'<p>• '+escQ(m)+'</p>').join(''):'<p class="muted">अभी material नहीं जोड़ा गया।</p>')+(canEdit?'<button class="btn secondary" onclick="addChapterMaterial()">＋ Add Material title</button>':'')+'</div><div class="card"><h2>✍️ Practice Sets</h2>'+(sets||'<p class="muted">अभी practice set नहीं जोड़ा गया।</p>')+(canEdit?'<div style="margin-top:12px"><button class="btn" onclick="addPracticeSet()">＋ Practice Set जोड़ें</button></div>':'')+'</div></div>';
  };
