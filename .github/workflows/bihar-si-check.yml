@@ -1,9 +1,12 @@
-name: Bihar SI module checks
+name: Course and Bihar SI module checks
 on:
   pull_request:
     paths:
       - 'bihar-si.js'
+      - 'chapter-practice.js'
+      - 'course-cloud-sync.js'
       - 'index.html'
+      - 'firestore.rules'
       - '.github/workflows/bihar-si-check.yml'
 jobs:
   syntax:
@@ -17,3 +20,7 @@ jobs:
           node-version: '22'
       - name: Check Bihar SI JavaScript syntax
         run: node --check bihar-si.js
+      - name: Check chapter practice JavaScript syntax
+        run: node --check chapter-practice.js
+      - name: Check shared course sync ES module syntax
+        run: node --input-type=module --check < course-cloud-sync.js
