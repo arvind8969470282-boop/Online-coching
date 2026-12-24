@@ -9,7 +9,8 @@
  }
  function normalizedSet(p){return typeof p==='string'?{name:p,questions:[]}:p;}
  function attemptKey(i){return 'oc_attempt_'+String(window.studentIdentity||user||'student').toLowerCase()+'_'+[activeCourseIndex,activeSubjectName,activeChapterName,i].join('_')}
- function readAttempts(i){try{const v=JSON.parse(localStorage.getItem(attemptKey(i))||'null');return Array.isArray(v)?v:(v?[v]:[])}catch(e){return []}}\n function readAttempt(i){const a=readAttempts(i);return a.length?a[a.length-1]:null}
+ function readAttempts(i){try{const v=JSON.parse(localStorage.getItem(attemptKey(i))||'null');return Array.isArray(v)?v:(v?[v]:[])}catch(e){return []}}
+ function readAttempt(i){const a=readAttempts(i);return a.length?a[a.length-1]:null}
 
  function makeOverlay(title,help,placeholder,button,onSave){
   const old=document.getElementById('bulkMcqOverlay');if(old)old.remove();
