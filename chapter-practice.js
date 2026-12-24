@@ -38,6 +38,16 @@
   (Array.isArray(list)?list:[]).forEach(q=>{const key=questionFingerprint(q);if(!seen.has(key)){seen.add(key);unique.push(q)}});
   return {questions:unique,removed:(Array.isArray(list)?list.length:0)-unique.length};
  }
+ window.cleanupDuplicateSetQuestions=function(i){
+  const ch=currentChapter(),set=ch&&normalizedSet(ch.practiceSets[i]);
+  if(!set||!Array.isArray(set.questions)){toast('इस Set में प्रश्न नहीं मिले।');return}
+  const before=set.questions.length,cleaned=removeDuplicateQuestions(set.questions);
+  if(!cleaned.removed){toast('इस Set में कोई हूबहू दोहराया गया प्रश्न नहीं मिला। कुल '+before+' प्रश्न सुरक्षित हैं।');return}
+  set.questions=cleaned.questions;ch.practiceSets[i]=set;
+  if(activeSetIndex===i)activeQuestions=set.questions;
+  saveSaved();render();
+  toast(cleaned.removed+' Duplicate प्रश्न हटे। अब '+cleaned.questions.length+' प्रश्न बचे हैं।');
+ };
  function parseQuestion(line,lineNo){
   const p=line.split('|').map(x=>x.trim());
   if(p.length<6||p.length>7||p.slice(0,5).some(x=>!x)||!['1','2','3','4'].includes(p[5]))
@@ -101,7 +111,7 @@
   const sets=ch.practiceSets.map((p,i)=>{
    const obj=normalizedSet(p),n=Array.isArray(obj.questions)?obj.questions.length:0,done=role==='Student'?readAttempt(i):null;
    const setTitle=/^#SET\\s*:/i.test(String(obj.name||''))?'Practice Set '+(i+1):obj.name;
-   return '<div class="card" style="margin:10px 0;padding:16px"><div class="row" style="align-items:flex-start"><div><h3 style="margin:0 0 7px">'+escQ(setTitle)+'</h3><div class="muted">'+n+' MCQ · '+(done?'✓ Attempted / पूरा':'अभी बाकी')+'</div>'+(done?'<div class="muted" style="margin-top:8px">स्कोर: '+done.score+'/'+done.total+' ('+done.pct+'%) · '+new Date(done.at).toLocaleString('hi-IN')+'</div>':'')+'</div>'+(canEdit?'<span class="tag">Admin Set</span>':'')+'</div><div class="row" style="margin-top:14px;flex-wrap:wrap">'+(n?(done?'<button class="btn secondary" onclick="viewChapterResult('+i+')">View Results</button><button class="btn" onclick="openChapterPractice('+i+',true)">Reattempt Test →</button>':'<button class="btn" onclick="openChapterPractice('+i+')">Start Test →</button>'):'<span class="muted">प्रश्न उपलब्ध नहीं</span>')+(canEdit?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">प्रश्न जोड़ें</button>':'')+'</div></div>';
+   return '<div class="card" style="margin:10px 0;padding:16px"><div class="row" style="align-items:flex-start"><div><h3 style="margin:0 0 7px">'+escQ(setTitle)+'</h3><div class="muted">'+n+' MCQ · '+(done?'✓ Attempted / पूरा':'अभी बाकी')+'</div>'+(done?'<div class="muted" style="margin-top:8px">स्कोर: '+done.score+'/'+done.total+' ('+done.pct+'%) · '+new Date(done.at).toLocaleString('hi-IN')+'</div>':'')+'</div>'+(canEdit?'<span class="tag">Admin Set</span>':'')+'</div><div class="row" style="margin-top:14px;flex-wrap:wrap">'+(n?(done?'<button class="btn secondary" onclick="viewChapterResult('+i+')">View Results</button><button class="btn" onclick="openChapterPractice('+i+',true)">Reattempt Test →</button>':'<button class="btn" onclick="openChapterPractice('+i+')">Start Test →</button>'):'<span class="muted">प्रश्न उपलब्ध नहीं</span>')+(canEdit?'<button class="btn secondary" onclick="addQuestionsToSet('+i+')">प्रश्न जोड़ें</button><button class="btn secondary" onclick="cleanupDuplicateSetQuestions('+i+')">Duplicate प्रश्न हटाएँ</button>':'')+'</div></div>';
   }).join('');
   return '<div class="welcome"><div><button class="btn ghost" onclick="openSubject(c.subjects.indexOf(s))">← Back to Chapters</button><h1>'+escQ(ch.name)+'</h1><div class="muted">'+escQ(s.name)+' · '+escQ(c.cls)+'</div></div></div><div class="coursegrid"><div class="card"><h2>📚 Study Materials</h2>'+(ch.materials.length?ch.materials.map(m=>'<p>• '+escQ(m)+'</p>').join(''):'<p class="muted">अभी material नहीं जोड़ा गया।</p>')+(canEdit?'<button class="btn secondary" onclick="addChapterMaterial()">＋ Add Material title</button>':'')+'</div><div class="card"><h2>✍️ Practice Sets</h2>'+(sets||'<p class="muted">अभी practice set नहीं जोड़ा गया।</p>')+(canEdit?'<div style="margin-top:12px"><button class="btn" onclick="addPracticeSet()">＋ Practice Set जोड़ें</button></div>':'')+'</div></div>';
  };
