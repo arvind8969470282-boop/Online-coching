@@ -102,17 +102,64 @@ async function readCatalog(isAdmin) {
   }
   return loaded;
 }
+function mergeNamedItems(remoteItems, localItems, mergeItem) {
+  const result = Array.isArray(remoteItems) ? remoteItems.map(clone) : [];
+  (Array.isArray(localItems) ? localItems : []).forEach(local => {
+    const index = result.findIndex(remote => String(remote.name || "") === String(local.name || ""));
+    if (index < 0) result.push(clone(local));
+    else result[index] = mergeItem(result[index], local);
+  });
+  return result;
+}
+function mergeChapter(remote, local) {
+  const merged = { ...remote, ...local };
+  merged.materials = [...new Set([...(remote.materials || []), ...(local.materials || [])])];
+  merged.practiceSets = mergeNamedItems(remote.practiceSets, local.practiceSets, (a, b) => {
+    const mergedSet = { ...a, ...b };
+    const aq = Array.isArray(a.questions) ? a.questions : [];
+    const bq = Array.isArray(b.questions) ? b.questions : [];
+    mergedSet.questions = bq.length >= aq.length ? bq : aq;
+    mergedSet.published = a.published === true || b.published === true;
+    return mergedSet;
+  });
+  return merged;
+}
+function mergeCourse(remote, local) {
+  const merged = { ...remote, ...local };
+  merged.subjects = mergeNamedItems(remote.subjects, local.subjects, (a, b) => {
+    const subject = { ...a, ...b };
+    subject.chapters = mergeNamedItems(a.chapters, b.chapters, mergeChapter);
+    return subject;
+  });
+  return merged;
+}
+function mergeCatalog(remoteCourses, localCourses) {
+  return mergeNamedItems(
+    (Array.isArray(remoteCourses) ? remoteCourses : []).map(course => ({
+      ...course,
+      name: course.name || course.title || "Course",
+      cls: course.cls || course.className || ""
+    })),
+    (Array.isArray(localCourses) ? localCourses : []).map(course => ({
+      ...course,
+      name: course.name || course.title || "Course",
+      cls: course.cls || course.className || ""
+    })),
+    mergeCourse
+  );
+}
 async function loadSharedCatalog(profile) {
   if (!activeUid || loadingCloud) return;
   loadingCloud = true;
   try {
     const isAdmin = profile.role === "Admin" || profile.role === "Teacher";
     const remote = await readCatalog(isAdmin);
-    if (isAdmin && remote.length === 0 && Array.isArray(courses) && courses.length) {
-      // One-time migration of the existing Admin browser's saved catalog.
-      await writeCatalog(courses);
-      const migrated = await readCatalog(true);
-      if (migrated.length) courses = migrated;
+    if (isAdmin) {
+      // Merge the Admin browser's saved catalog with Firestore on every Admin login.
+      // This also syncs newly added Series when Firestore already contains older courses.
+      const merged = mergeCatalog(remote, Array.isArray(courses) ? courses : []);
+      await writeCatalog(merged);
+      courses = await readCatalog(true);
     } else {
       courses = remote;
     }
