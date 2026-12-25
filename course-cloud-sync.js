@@ -134,19 +134,16 @@ function mergeCourse(remote, local) {
   return merged;
 }
 function mergeCatalog(remoteCourses, localCourses) {
-  return mergeNamedItems(
-    (Array.isArray(remoteCourses) ? remoteCourses : []).map(course => ({
-      ...course,
-      name: course.name || course.title || "Course",
-      cls: course.cls || course.className || ""
-    })),
-    (Array.isArray(localCourses) ? localCourses : []).map(course => ({
-      ...course,
-      name: course.name || course.title || "Course",
-      cls: course.cls || course.className || ""
-    })),
-    mergeCourse
-  );
+  const result = (Array.isArray(remoteCourses) ? remoteCourses : []).map(clone);
+  (Array.isArray(localCourses) ? localCourses : []).forEach(local => {
+    const key = String(local.name || local.title || "Course") + "|" + String(local.cls || local.className || "");
+    const index = result.findIndex(remote =>
+      String(remote.name || remote.title || "Course") + "|" + String(remote.cls || remote.className || "") === key
+    );
+    if (index < 0) result.push(clone(local));
+    else result[index] = mergeCourse(result[index], local);
+  });
+  return result;
 }
 async function loadSharedCatalog(profile) {
   if (!activeUid || loadingCloud) return;
