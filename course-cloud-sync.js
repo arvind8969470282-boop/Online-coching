@@ -1,0 +1,165 @@
+/* Shared course and practice-set catalog.
+   Admin device migrates its existing local catalog once; Firestore becomes the shared source.
+   Student attempts remain keyed to the authenticated student and are not stored in shared course documents. */
+import { getApps } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {
+  getFirestore, collection, doc, getDocs, query, where, setDoc, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const app = getApps()[0];
+if (!app) throw new Error("Firebase app initialize नहीं हुआ।");
+const auth = getAuth(app);
+const db = getFirestore(app);
+let activeUid = null;
+let loadingCloud = false;
+let writeQueue = Promise.resolve();
+let originalSave = null;
+
+function stableId(value) {
+  let h = 2166136261;
+  const s = String(value);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
+}
+function clone(value) {
+  return JSON.parse(JSON.stringify(value ?? null));
+}
+function splitCourse(course, courseIndex) {
+  const base = clone(course) || {};
+  if (!Array.isArray(base.subjects)) base.subjects = [];
+  const sets = [];
+  base.subjects.forEach((subject, subjectIndex) => {
+    if (!Array.isArray(subject.chapters)) subject.chapters = [];
+    subject.chapters.forEach((chapter, chapterIndex) => {
+      const practiceSets = Array.isArray(chapter.practiceSets) ? chapter.practiceSets : [];
+      delete chapter.practiceSets;
+      practiceSets.forEach((rawSet, setIndex) => {
+        const set = typeof rawSet === "string" ? { name: rawSet, questions: [] } : clone(rawSet);
+        const id = "s_" + stableId([subjectIndex, chapterIndex, setIndex, set.name || ""].join("|"));
+        sets.push({
+          id, subjectIndex, chapterIndex, setIndex,
+          subjectName: subject.name || "", chapterName: chapter.name || "",
+          name: set.name || ("Practice Set " + (setIndex + 1)),
+          questions: Array.isArray(set.questions) ? set.questions : [],
+          published: set.published !== false
+        });
+      });
+    });
+  });
+  const id = "c_" + stableId(String(course.name || "Course") + "|" + String(course.cls || "") + "|" + courseIndex);
+  return { id, data: { ...base, published: true, updatedAt: serverTimestamp() }, sets };
+}
+async function writeCatalog(sourceCourses) {
+  if (!activeUid || role === "Student" || loadingCloud) return;
+  const jobs = [];
+  (Array.isArray(sourceCourses) ? sourceCourses : []).forEach((course, index) => {
+    const item = splitCourse(course, index);
+    jobs.push(setDoc(doc(db, "courses", item.id), item.data));
+    item.sets.forEach(set => {
+      const { id, ...data } = set;
+      jobs.push(setDoc(doc(db, "courses", item.id, "practiceSets", id), {
+        ...data, updatedAt: serverTimestamp()
+      }));
+    });
+  });
+  await Promise.all(jobs);
+}
+async function readCatalog(isAdmin) {
+  const courseRef = collection(db, "courses");
+  const courseSnap = isAdmin
+    ? await getDocs(courseRef)
+    : await getDocs(query(courseRef, where("published", "==", true)));
+  const loaded = [];
+  for (const courseDoc of courseSnap.docs) {
+    const course = courseDoc.data();
+    if (!Array.isArray(course.subjects)) course.subjects = [];
+    course.subjects.forEach(subject => {
+      if (!Array.isArray(subject.chapters)) subject.chapters = [];
+      subject.chapters.forEach(chapter => { chapter.practiceSets = []; });
+    });
+    const setRef = collection(db, "courses", courseDoc.id, "practiceSets");
+    const setSnap = isAdmin
+      ? await getDocs(setRef)
+      : await getDocs(query(setRef, where("published", "==", true)));
+    setSnap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a,b) => (a.subjectIndex-b.subjectIndex) || (a.chapterIndex-b.chapterIndex) || (a.setIndex-b.setIndex))
+      .forEach(set => {
+        const subject = course.subjects[Number(set.subjectIndex)];
+        const chapter = subject && subject.chapters[Number(set.chapterIndex)];
+        if (!chapter) return;
+        chapter.practiceSets.push({
+          name: set.name || "Practice Set",
+          questions: Array.isArray(set.questions) ? set.questions : [],
+          published: set.published !== false
+        });
+      });
+    loaded.push(course);
+  }
+  return loaded;
+}
+async function loadSharedCatalog(profile) {
+  if (!activeUid || loadingCloud) return;
+  loadingCloud = true;
+  try {
+    const isAdmin = profile.role === "Admin" || profile.role === "Teacher";
+    const remote = await readCatalog(isAdmin);
+    if (isAdmin && remote.length === 0 && Array.isArray(courses) && courses.length) {
+      // One-time migration of the existing Admin browser's saved catalog.
+      await writeCatalog(courses);
+      const migrated = await readCatalog(true);
+      if (migrated.length) courses = migrated;
+    } else {
+      courses = remote;
+    }
+    if (typeof saveSaved === "function") {
+      if (!originalSave) originalSave = saveSaved;
+      originalSave();
+    }
+    if (typeof render === "function" && document.getElementById("appView")?.classList.contains("hide") === false) {
+      render();
+    }
+    console.info("Shared course catalog loaded:", remote.length, "courses");
+  } catch (error) {
+    console.error("Shared course catalog load failed:", error);
+    const msg = document.getElementById("authMessage");
+    if (msg) {
+      msg.textContent = "कोर्स सर्वर से लोड नहीं हो पाए। Firebase Rules/नेटवर्क जाँचें; आपका पुराना डेटा सुरक्षित है।";
+      msg.style.color = "#b42318";
+    }
+  } finally {
+    loadingCloud = false;
+  }
+}
+function queueCatalogWrite() {
+  if (!activeUid || role === "Student" || loadingCloud) return;
+  const snapshot = clone(courses);
+  writeQueue = writeQueue.then(() => writeCatalog(snapshot)).catch(error => {
+    console.error("Shared course catalog save failed:", error);
+    const msg = document.getElementById("authMessage");
+    if (msg) {
+      msg.textContent = "Practice Set सर्वर पर सेव नहीं हुआ। इंटरनेट और Firebase Rules जाँचें।";
+      msg.style.color = "#b42318";
+    }
+  });
+}
+if (typeof window.saveSaved === "function") {
+  originalSave = window.saveSaved;
+  window.saveSaved = function() {
+    originalSave.apply(this, arguments);
+    queueCatalogWrite();
+  };
+}
+const oldSetAuthUser = window.setAuthUser;
+window.setAuthUser = function(profile, email) {
+  oldSetAuthUser(profile, email);
+  activeUid = auth.currentUser?.uid || null;
+  if (activeUid) loadSharedCatalog(profile);
+};
+onAuthStateChanged(auth, user => {
+  activeUid = user ? user.uid : null;
+});
