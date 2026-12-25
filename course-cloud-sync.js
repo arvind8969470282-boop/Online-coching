@@ -50,7 +50,7 @@ function splitCourse(course, courseIndex) {
       });
     });
   });
-  const id = "c_" + stableId(String(course.name || "Course") + "|" + String(course.cls || "") + "|" + courseIndex);
+  const id = "c_" + stableId(String(course.name || "Course") + "|" + String(course.cls || ""));
   return { id, data: { ...base, published: true, updatedAt: serverTimestamp() }, sets };
 }
 async function writeCatalog(sourceCourses) {
