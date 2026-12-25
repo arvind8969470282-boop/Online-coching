@@ -146,6 +146,7 @@ async function loadPublishedCoursesForStudent() {
       chapter.practiceSets.push({
         name: set.name || "Practice Set",
         questions: Array.isArray(set.questions) ? set.questions : [],
+        order: Number(set.order) || 0,
         published: true
       });
     }
