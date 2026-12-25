@@ -54,7 +54,7 @@ function splitCourse(course, courseIndex) {
   return { id, data: { ...base, published: true, updatedAt: serverTimestamp() }, sets };
 }
 async function writeCatalog(sourceCourses) {
-  if (!activeUid || role === "Student" || loadingCloud) return;
+  if (!activeUid || role === "Student") return;
   const jobs = [];
   (Array.isArray(sourceCourses) ? sourceCourses : []).forEach((course, index) => {
     const item = splitCourse(course, index);
