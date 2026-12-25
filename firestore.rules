@@ -42,6 +42,14 @@ service cloud.firestore {
       allow read: if isTeacherOrAdmin()
         || (signedIn() && resource.data.published == true);
       allow create, update, delete: if isTeacherOrAdmin();
+
+      // Published practice sets are shared with every signed-in student.
+      // Only staff can add, edit, publish, or remove them.
+      match /practiceSets/{setId} {
+        allow read: if isTeacherOrAdmin()
+          || (signedIn() && resource.data.published == true);
+        allow create, update, delete: if isTeacherOrAdmin();
+      }
     }
 
     // Tests: published questions may be read by students.
