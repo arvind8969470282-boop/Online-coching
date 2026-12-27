@@ -89,9 +89,39 @@ async function readCatalog(isAdmin) {
       .map(d => ({ id: d.id, ...d.data() }))
       .sort((a,b) => (a.subjectIndex-b.subjectIndex) || (a.chapterIndex-b.chapterIndex) || (a.setIndex-b.setIndex))
       .forEach(set => {
-        const subject = course.subjects[Number(set.subjectIndex)];
-        const chapter = subject && subject.chapters[Number(set.chapterIndex)];
-        if (!chapter) return;
+        let subject = Number.isInteger(Number(set.subjectIndex)) && set.subjectIndex !== null && set.subjectIndex !== ""
+          ? course.subjects[Number(set.subjectIndex)] : null;
+        let chapter = subject && subject.chapters[Number(set.chapterIndex)];
+
+        // Backward compatibility: older Firestore Practice Set documents may
+        // contain chapterName/chapterIndex but not subjectIndex/subjectName.
+        if (!chapter) {
+          const wantedSubject = String(set.subjectName || "").trim().toLowerCase();
+          const wantedChapter = String(set.chapterName || "").trim().toLowerCase();
+          const matches = [];
+          course.subjects.forEach((candidateSubject, subjectIndex) => {
+            (candidateSubject.chapters || []).forEach((candidateChapter, chapterIndex) => {
+              const subjectMatches = !wantedSubject ||
+                String(candidateSubject.name || "").trim().toLowerCase() === wantedSubject;
+              const chapterMatches = wantedChapter &&
+                String(candidateChapter.name || "").trim().toLowerCase() === wantedChapter;
+              if (subjectMatches && chapterMatches) {
+                matches.push({ subject: candidateSubject, chapter: candidateChapter, subjectIndex, chapterIndex });
+              }
+            });
+          });
+          if (matches.length === 1) {
+            subject = matches[0].subject;
+            chapter = matches[0].chapter;
+          } else if (!wantedSubject && !wantedChapter && course.subjects.length === 1) {
+            subject = course.subjects[0];
+            chapter = subject.chapters[Number(set.chapterIndex)];
+          }
+        }
+        if (!chapter) {
+          console.warn("Practice Set chapter could not be matched:", set.name, set.chapterName, set.subjectName);
+          return;
+        }
         chapter.practiceSets.push({
           name: set.name || "Practice Set",
           questions: Array.isArray(set.questions) ? set.questions : [],
