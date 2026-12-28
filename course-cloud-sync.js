@@ -72,42 +72,34 @@ async function readCatalog(isAdmin) {
   const courseSnap = isAdmin
     ? await getDocs(courseRef)
     : await getDocs(query(courseRef, where("published", "==", true)));
-  const loaded = [];
-  for (const courseDoc of courseSnap.docs) {
+
+  // Fetch each course's Practice Sets concurrently instead of waiting
+  // for one course at a time. This reduces login-time blocking on mobile.
+  return await Promise.all(courseSnap.docs.map(async courseDoc => {
     const course = courseDoc.data();
     if (!Array.isArray(course.subjects)) course.subjects = [];
     course.subjects.forEach(subject => {
       if (!Array.isArray(subject.chapters)) subject.chapters = [];
       subject.chapters.forEach(chapter => { chapter.practiceSets = []; });
     });
+
     const setRef = collection(db, "courses", courseDoc.id, "practiceSets");
     const setSnap = isAdmin
       ? await getDocs(setRef)
       : await getDocs(query(setRef, where("published", "==", true)));
+
     setSnap.docs
       .map(d => ({ id: d.id, ...d.data() }))
       .sort((a,b) => (a.subjectIndex-b.subjectIndex) || (a.chapterIndex-b.chapterIndex) || (a.setIndex-b.setIndex))
       .forEach(set => {
-        // Prefer stable names over array indexes: subject/chapter indexes can
-        // change when Admin reorders or adds subjects, while names remain attached
-        // to the Practice Set document. This is a read-only reconstruction; it
-        // does not rewrite or delete any Firestore documents.
         const wantedSubject = String(set.subjectName || "").trim().toLowerCase();
         const wantedChapter = String(set.chapterName || "").trim();
-
-        // Performance: use the subjectIndex/chapterIndex already stored on each Firestore set.
-        // Do not brute-force the hashed document ID for every set; that caused up to
-        // 100,000 hash checks per set and made Admin/student course scrolling slow.
-        const hasStoredCoordinates =
-          Number.isInteger(Number(set.subjectIndex)) && set.subjectIndex !== null && set.subjectIndex !== "" &&
-          Number.isInteger(Number(set.chapterIndex)) && set.chapterIndex !== null && set.chapterIndex !== "";
-        const legacyCoordinates = null;
-        const resolvedSubjectIndex = legacyCoordinates?.subjectIndex ??
-          (Number.isInteger(Number(set.subjectIndex)) && set.subjectIndex !== null && set.subjectIndex !== ""
-            ? Number(set.subjectIndex) : -1);
-        const resolvedChapterIndex = legacyCoordinates?.chapterIndex ??
-          (Number.isInteger(Number(set.chapterIndex)) && set.chapterIndex !== null && set.chapterIndex !== ""
-            ? Number(set.chapterIndex) : -1);
+        const resolvedSubjectIndex =
+          Number.isInteger(Number(set.subjectIndex)) && set.subjectIndex !== null && set.subjectIndex !== ""
+            ? Number(set.subjectIndex) : -1;
+        const resolvedChapterIndex =
+          Number.isInteger(Number(set.chapterIndex)) && set.chapterIndex !== null && set.chapterIndex !== ""
+            ? Number(set.chapterIndex) : -1;
         const indexedSubject = resolvedSubjectIndex >= 0 ? course.subjects[resolvedSubjectIndex] : null;
         let subject = wantedSubject
           ? (course.subjects.find(item => String(item.name || "").trim().toLowerCase() === wantedSubject) || indexedSubject)
@@ -115,29 +107,24 @@ async function readCatalog(isAdmin) {
         const namedChapter = subject && wantedChapter
           ? subject.chapters.find(item => String(item.name || "").trim().toLowerCase() === wantedChapter.toLowerCase())
           : null;
-        // Never attach a named set to a different chapter due to a stale index.
         let chapter = namedChapter || (!wantedChapter && subject && resolvedChapterIndex >= 0
           ? subject.chapters[resolvedChapterIndex] : null);
 
-        // If explicit subject metadata exists, restore a missing chapter safely.
         if (!subject && wantedSubject) {
           subject = course.subjects.find(item =>
             String(item.name || "").trim().toLowerCase() === wantedSubject
           ) || null;
         }
-        if (subject && !chapter && (wantedChapter || legacyCoordinates)) {
+        if (subject && !chapter && wantedChapter) {
           subject.chapters = Array.isArray(subject.chapters) ? subject.chapters : [];
-          const recoveredChapterName = wantedChapter || ("अध्याय " + (resolvedChapterIndex + 1));
           chapter = subject.chapters.find(item =>
-            String(item.name || "").trim().toLowerCase() === recoveredChapterName.toLowerCase()
+            String(item.name || "").trim().toLowerCase() === wantedChapter.toLowerCase()
           ) || null;
           if (!chapter) {
-            chapter = { name: recoveredChapterName, materials: [], practiceSets: [] };
+            chapter = { name: wantedChapter, materials: [], practiceSets: [] };
             subject.chapters.push(chapter);
           }
         }
-
-        // Last fallback: match a chapter name that already exists uniquely.
         if (!chapter && wantedChapter) {
           const matches = [];
           course.subjects.forEach(candidateSubject => {
@@ -159,9 +146,8 @@ async function readCatalog(isAdmin) {
           published: set.published !== false
         });
       });
-    loaded.push(course);
-  }
-  return loaded;
+    return course;
+  }));
 }
 function mergeNamedItems(remoteItems, localItems, mergeItem) {
   const result = Array.isArray(remoteItems) ? remoteItems.map(clone) : [];
@@ -217,7 +203,9 @@ async function loadSharedCatalog(profile) {
       // This also syncs newly added Series when Firestore already contains older courses.
       const merged = mergeCatalog(remote, Array.isArray(courses) ? courses : []);
       await writeCatalog(merged);
-      courses = await readCatalog(true);
+      // The merged catalog is already the exact in-memory structure written above.
+      // Avoid downloading every Practice Set a second time during Admin login.
+      courses = merged;
     } else {
       courses = remote;
     }
