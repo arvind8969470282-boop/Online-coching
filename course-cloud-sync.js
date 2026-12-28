@@ -103,7 +103,8 @@ async function writeCatalog(sourceCourses) {
   });
   await Promise.all(jobs);
 }
-async function readCatalog(isAdmin) {\n  if (isAdmin) practiceSetDiagnostic = { courses: [], total: 0, attached: 0, unmatched: 0, errors: [] };
+async function readCatalog(isAdmin) {
+  if (isAdmin) practiceSetDiagnostic = { courses: [], total: 0, attached: 0, unmatched: 0, errors: [] };
   const courseRef = collection(db, "courses");
   const courseSnap = isAdmin
     ? await getDocs(courseRef)
@@ -120,7 +121,9 @@ async function readCatalog(isAdmin) {\n  if (isAdmin) practiceSetDiagnostic = { 
     const setSnap = isAdmin
       ? await getDocs(setRef)
       : await getDocs(query(setRef, where("published", "==", true)));
-    const diagnosticSets = setSnap.docs.map(d => ({ id: d.id, ...d.data() }));\n    practiceSetDiagnostic.total += diagnosticSets.length;\n    practiceSetDiagnostic.courses.push({ course: course.name || courseDoc.id, subjects: course.subjects.map(s => s.name || ""), returned: diagnosticSets.length, sets: diagnosticSets.map(s => ({ id:s.id, name:s.name || "", subjectName:s.subjectName || "", subjectIndex:s.subjectIndex ?? null, chapterName:s.chapterName || "", chapterIndex:s.chapterIndex ?? null, published:s.published })) });
+    const diagnosticSets = setSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    practiceSetDiagnostic.total += diagnosticSets.length;
+    practiceSetDiagnostic.courses.push({ course: course.name || courseDoc.id, subjects: course.subjects.map(s => s.name || ""), returned: diagnosticSets.length, sets: diagnosticSets.map(s => ({ id:s.id, name:s.name || "", subjectName:s.subjectName || "", subjectIndex:s.subjectIndex ?? null, chapterName:s.chapterName || "", chapterIndex:s.chapterIndex ?? null, published:s.published })) });
     console.info("[PracticeSet diagnostic] Firestore read", {
       courseId: courseDoc.id,
       courseName: course.name || "",
@@ -237,7 +240,8 @@ async function readCatalog(isAdmin) {\n  if (isAdmin) practiceSetDiagnostic = { 
           }
         }
         if (!chapter) {
-          practiceSetDiagnostic.unmatched += 1;\n          console.error("[PracticeSet diagnostic] UNMATCHED", {
+          practiceSetDiagnostic.unmatched += 1;
+          console.error("[PracticeSet diagnostic] UNMATCHED", {
             courseId: courseDoc.id, setId: set.id, name: set.name || "",
             subjectName: set.subjectName || "", subjectIndex: set.subjectIndex ?? null,
             chapterName: set.chapterName || "", chapterIndex: set.chapterIndex ?? null,
@@ -245,7 +249,8 @@ async function readCatalog(isAdmin) {\n  if (isAdmin) practiceSetDiagnostic = { 
           });
           return;
         }
-        practiceSetDiagnostic.attached += 1;\n        console.info("[PracticeSet diagnostic] ATTACHED", {
+        practiceSetDiagnostic.attached += 1;
+        console.info("[PracticeSet diagnostic] ATTACHED", {
           courseId: courseDoc.id, setId: set.id,
           subject: subject.name || "", chapter: chapter.name || "",
           name: set.name || "", published: set.published
@@ -325,9 +330,12 @@ async function loadSharedCatalog(profile) {
     if (typeof render === "function" && document.getElementById("appView")?.classList.contains("hide") === false) {
       render();
     }
-    console.info("Shared course catalog loaded:", remote.length, "courses");\n    if (isAdmin) showPracticeSetDiagnostic(profile);
+    console.info("Shared course catalog loaded:", remote.length, "courses");
+    if (isAdmin) showPracticeSetDiagnostic(profile);
   } catch (error) {
-    practiceSetDiagnostic.errors.push(String(error?.code || error?.message || error));\n    if (profile.role === "Admin" || profile.role === "Teacher") showPracticeSetDiagnostic(profile);\n    console.error("Shared course catalog load failed:", error);
+    practiceSetDiagnostic.errors.push(String(error?.code || error?.message || error));
+    if (profile.role === "Admin" || profile.role === "Teacher") showPracticeSetDiagnostic(profile);
+    console.error("Shared course catalog load failed:", error);
     const msg = document.getElementById("authMessage");
     if (msg) {
       msg.textContent = "कोर्स सर्वर से लोड नहीं हो पाए। Firebase Rules/नेटवर्क जाँचें; आपका पुराना डेटा सुरक्षित है।";
@@ -358,7 +366,8 @@ if (typeof window.saveSaved === "function") {
 }
 const oldSetAuthUser = window.setAuthUser;
 window.setAuthUser = function(profile, email) {
-  oldSetAuthUser(profile, email);\n  if (profile.role !== "Admin" && profile.role !== "Teacher") document.getElementById("practiceSetDiagnosticPanel")?.remove();
+  oldSetAuthUser(profile, email);
+  if (profile.role !== "Admin" && profile.role !== "Teacher") document.getElementById("practiceSetDiagnosticPanel")?.remove();
   activeUid = auth.currentUser?.uid || null;
   if (activeUid) loadSharedCatalog(profile);
 };
