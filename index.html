@@ -179,7 +179,7 @@ function ensureCourseStructure(course){
 }
 const previousCourseCards=courseCards;
 courseCards=function(){
-  const list=role==='Student'?courses.map((c,i)=>({c,i})).filter(x=>x.c.cls===klass||x.c.type==='Free'):courses.map((c,i)=>({c,i}));
+  const list=role==='Student'?courses.map((c,i)=>({c,i})).filter(x=>x.c.cls===klass||x.c.type==='Free'||x.c.biharSiSection===true):courses.map((c,i)=>({c,i}));
   return list.length?'<div class="coursegrid">'+list.map(({c,i})=>{
     ensureCourseStructure(c);
     return `<div class="card course"><div class="courseart"><b>${safeText(c.icon||'📘')}</b><span class="tag ${c.type==='Paid'?'paid':''}">${c.type==='Paid'?'PAID':'FREE'}</span></div><div class="coursebody"><h3>${safeText(c.name)}</h3><p>${safeText(c.cls)} · ${safeText(c.teacher||'Online Coaching')}</p><div class="row"><span class="muted">Progress</span><b style="font-size:12px">${Number(c.progress)||0}%</b></div><div class="progress"><i style="width:${Number(c.progress)||0}%"></i></div><button class="btn secondary" onclick="openCourse(${i})">${role==='Student'?'Continue Learning':'View Course'}</button></div></div>`;
@@ -265,6 +265,6 @@ if(typeof window.appGoBack!=='function'){
 })();
 </script>
 
-<script src="bihar-si.js?v=20261224demo20q"></script>
+<script src="bihar-si.js?v=20261228premiumprep1"></script>
 <script type="module" src="course-cloud-sync.js?v=20261228subjectcounts1"></script>
 </body></html>
