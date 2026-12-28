@@ -35,9 +35,51 @@ function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style
 /* Version 3 continuation of the existing Online Coaching MVP.
    Browser-local persistence is for prototype testing only; production auth/database is separate. */
 const STORE_KEY='online_coaching_mvp_v3';
+const COURSE_SETS_KEY='online_coaching_practice_sets_v1';
 let liveSessions=[],materials=[],results=[];
-function loadSaved(){try{const d=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');if(d.courses)courses=d.courses;if(d.students)students=d.students;if(d.tests)tests=d.tests;liveSessions=d.liveSessions||[];materials=d.materials||[];results=d.results||[]}catch(e){console.warn('Saved demo data could not be loaded',e)}}
-function saveSaved(){try{localStorage.setItem(STORE_KEY,JSON.stringify({courses,students,tests,liveSessions,materials,results}))}catch(e){toast('इस browser में storage उपलब्ध नहीं है')}}
+function courseSetStorageKey(course,subject,chapter){
+  return [String(course?.name||course?.title||'Course'),String(course?.cls||course?.className||''),String(subject?.name||''),String(chapter?.name||'')].join('|');
+}
+function readCourseSetBank(){
+  try{return JSON.parse(localStorage.getItem(COURSE_SETS_KEY)||'{}')}catch(e){return {}}
+}
+function extractCourseSets(sourceCourses,bank){
+  const metadata=JSON.parse(JSON.stringify(sourceCourses||[]));
+  metadata.forEach(course=>(course.subjects||[]).forEach(subject=>(subject.chapters||[]).forEach(chapter=>{
+    const sets=Array.isArray(chapter.practiceSets)?chapter.practiceSets:[];
+    if(sets.length)bank[courseSetStorageKey(course,subject,chapter)]=sets;
+    chapter.practiceSets=[];
+  })));
+  return metadata;
+}
+function getLocalChapterPracticeSets(course,subject,chapter){
+  const bank=readCourseSetBank();
+  return bank[courseSetStorageKey(course,subject,chapter)]||[];
+}
+window.getLocalChapterPracticeSets=getLocalChapterPracticeSets;
+function loadSaved(){
+  try{
+    const d=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');
+    if(d.courses){
+      const bank=readCourseSetBank();
+      const metadata=extractCourseSets(d.courses,bank);
+      localStorage.setItem(COURSE_SETS_KEY,JSON.stringify(bank));
+      courses=metadata;
+      // One-time migration: keep the old course catalog key lightweight.
+      localStorage.setItem(STORE_KEY,JSON.stringify({...d,courses:metadata}));
+    }
+    if(d.students)students=d.students;if(d.tests)tests=d.tests;
+    liveSessions=d.liveSessions||[];materials=d.materials||[];results=d.results||[];
+  }catch(e){console.warn('Saved demo data could not be loaded',e)}
+}
+function saveSaved(){
+  try{
+    const bank=readCourseSetBank();
+    const metadata=extractCourseSets(courses,bank);
+    localStorage.setItem(COURSE_SETS_KEY,JSON.stringify(bank));
+    localStorage.setItem(STORE_KEY,JSON.stringify({courses:metadata,students,tests,liveSessions,materials,results}));
+  }catch(e){toast('इस browser में storage उपलब्ध नहीं है')}
+}
 loadSaved();
 const oldEnterApp=enterApp;enterApp=function(){oldEnterApp();saveSaved()};
 const oldAddCourse=addCourse;addCourse=function(){oldAddCourse();saveSaved()};
