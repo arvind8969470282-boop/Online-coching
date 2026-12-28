@@ -123,7 +123,17 @@ async function readCatalog(isAdmin) {
       : await getDocs(query(setRef, where("published", "==", true)));
     const diagnosticSets = setSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     practiceSetDiagnostic.total += diagnosticSets.length;
-    practiceSetDiagnostic.courses.push({ course: course.name || courseDoc.id, subjects: course.subjects.map(s => s.name || ""), returned: diagnosticSets.length, sets: diagnosticSets.map(s => ({ id:s.id, name:s.name || "", subjectName:s.subjectName || "", subjectIndex:s.subjectIndex ?? null, chapterName:s.chapterName || "", chapterIndex:s.chapterIndex ?? null, published:s.published })) });
+    const subjectCounts = course.subjects.map((subject, index) => {
+      const matches = diagnosticSets.filter(set =>
+        String(set.subjectName || "").trim().toLowerCase() === String(subject.name || "").trim().toLowerCase() ||
+        (!set.subjectName && Number(set.subjectIndex) === index)
+      );
+      return { subject: subject.name || "(नाम नहीं)", total: matches.length, published: matches.filter(set => set.published === true).length, unpublished: matches.filter(set => set.published !== true).length };
+    });
+    const namedElsewhere = diagnosticSets.filter(set => !course.subjects.some(subject =>
+      String(subject.name || "").trim().toLowerCase() === String(set.subjectName || "").trim().toLowerCase()
+    )).map(set => ({ name:set.name || "", subjectName:set.subjectName || "(खाली)", subjectIndex:set.subjectIndex ?? null, chapterName:set.chapterName || "", published:set.published }));
+    practiceSetDiagnostic.courses.push({ course: course.name || courseDoc.id, subjects: subjectCounts, returned: diagnosticSets.length, namedElsewhere });
     console.info("[PracticeSet diagnostic] Firestore read", {
       courseId: courseDoc.id,
       courseName: course.name || "",
