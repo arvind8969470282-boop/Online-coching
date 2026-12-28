@@ -93,8 +93,25 @@ async function readCatalog(isAdmin) {
           ? course.subjects[Number(set.subjectIndex)] : null;
         let chapter = subject && subject.chapters[Number(set.chapterIndex)];
 
-        // Backward compatibility: older Firestore Practice Set documents may
-        // contain chapterName/chapterIndex but not subjectIndex/subjectName.
+        // Older documents can be missing subjectIndex/subjectName. The stable
+        // document ID still encodes subjectIndex, chapterIndex and setIndex.
+        if (!chapter && /^s_[0-9a-f]+$/i.test(String(set.id || ""))) {
+          outer: for (let si = 0; si < course.subjects.length; si++) {
+            const candidateSubject = course.subjects[si];
+            for (let ci = 0; ci < (candidateSubject.chapters || []).length; ci++) {
+              for (let pi = 0; pi < 500; pi++) {
+                const expectedId = "s_" + stableId([si, ci, pi, set.name || ""].join("|"));
+                if (expectedId === set.id) {
+                  subject = candidateSubject;
+                  chapter = candidateSubject.chapters[ci];
+                  break outer;
+                }
+              }
+            }
+          }
+        }
+
+        // Final backward-compatible fallback for records created by other sync versions.
         if (!chapter) {
           const wantedSubject = String(set.subjectName || "").trim().toLowerCase();
           const wantedChapter = String(set.chapterName || "").trim().toLowerCase();
