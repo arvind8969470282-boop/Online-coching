@@ -161,13 +161,14 @@ async function readCatalog(isAdmin) {
             String(item.name || "").trim().toLowerCase() === wantedSubject
           ) || null;
         }
-        if (subject && !chapter && wantedChapter) {
+        if (subject && !chapter && (wantedChapter || legacyCoordinates)) {
           subject.chapters = Array.isArray(subject.chapters) ? subject.chapters : [];
+          const recoveredChapterName = wantedChapter || ("अध्याय " + (resolvedChapterIndex + 1));
           chapter = subject.chapters.find(item =>
-            String(item.name || "").trim().toLowerCase() === wantedChapter.toLowerCase()
+            String(item.name || "").trim().toLowerCase() === recoveredChapterName.toLowerCase()
           ) || null;
           if (!chapter) {
-            chapter = { name: wantedChapter, materials: [], practiceSets: [] };
+            chapter = { name: recoveredChapterName, materials: [], practiceSets: [] };
             subject.chapters.push(chapter);
           }
         }
