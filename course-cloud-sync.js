@@ -114,7 +114,7 @@ async function readCatalog(isAdmin) {
                     );
                     if (!chapter) {
                       chapter = { name: wantedChapter, materials: [], practiceSets: [] };
-                      subject.chapters[ci] = chapter;
+                      subject.chapters.push(chapter);
                     }
                   }
                   break outer;
