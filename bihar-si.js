@@ -20,10 +20,15 @@
   if(i<0){
    // Keep this feature isolated: never rename or repurpose an existing course.
    i=courses.length;
-   courses.push({biharSiSection:true,name:'Bihar SI – Complete Preparation',cls:'Bihar SI',teacher:'Online Coaching',type:'Free',progress:0,icon:'🛡️',subjects:SUBJECTS.map(name=>({name,chapters:[]}))});
+   courses.push({biharSiSection:true,name:'Bihar SI – Complete Preparation',cls:'Bihar SI',teacher:'Online Coaching',type:'Paid',monthlyPrice:99,paymentStatus:'setup_pending',accessMode:'temporary_open',progress:0,icon:'🛡️',subjects:SUBJECTS.map(name=>({name,chapters:[]}))});
    if(typeof saveSaved==='function')saveSaved();
   }
   const c=courses[i];
+  // Apply premium plan metadata to the existing Bihar SI course as well as newly created ones.
+  c.type='Paid';
+  c.monthlyPrice=99;
+  c.paymentStatus='setup_pending';
+  c.accessMode='temporary_open';
   if(!Array.isArray(c.subjects))c.subjects=[];
   SUBJECTS.forEach(name=>{if(!c.subjects.some(s=>s.name===name))c.subjects.push({name,chapters:[]})});
   c.subjects.forEach(s=>{if(!Array.isArray(s.chapters))s.chapters=[]});
@@ -73,7 +78,7 @@
  }
  function coursePage(){
   const c=courses[activeCourseIndex];
-  return header('🛡️ Bihar SI','Bihar Police Sub Inspector · विषयवार तैयारी','go(\'Dashboard\')','')+
+  return header('🛡️ Bihar SI','Bihar Police Sub Inspector · Premium ₹99/month · भुगतान व्यवस्था तैयार हो रही है','go(\'Dashboard\')','')+'<div class="notice">Premium Course की तैयारी चल रही है। Google Play Payment अभी चालू नहीं है, इसलिए फिलहाल सभी विद्यार्थियों का मौजूदा Access खुला रहेगा। भुगतान शुरू होने से पहले कोई शुल्क नहीं लिया जाएगा।</div>'+
    '<div class="card"><h3>अपनी तैयारी शुरू करें</h3><p class="muted">विषय चुनें → Series खोलें → Practice Set हल करें।</p><div class="grid">'+
    '<div class="stat"><div class="label">कुल विषय</div><strong>'+c.subjects.length+'</strong></div>'+
    '<div class="stat"><div class="label">कुल Series</div><strong>'+c.subjects.reduce((n,s)=>n+s.chapters.length,0)+'</strong></div>'+
