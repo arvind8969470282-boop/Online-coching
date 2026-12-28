@@ -310,41 +310,5 @@ if(typeof window.appGoBack!=='function'){
 <script src="bihar-si.js?v=20261228premiumprep1"></script>
 <script src="course-access-admin.js?v=20261228freepaid1"></script>
 <script type="module" src="course-cloud-sync.js?v=20261228lazybank1"></script>
-<script>
-/* Keep the internal Practice Set diagnostic panel out of the normal Admin UI.
-   This hides only the visible diagnostic overlay; it does not stop checks or sync. */
-(function(){
-  const heading="Practice Set जाँच रिपोर्ट";
-  let scheduled=false;
-  function hidePracticeSetDiagnostic(){
-    scheduled=false;
-    const nodes=Array.from(document.body.querySelectorAll("*"));
-    let target=null;
-    for(const el of nodes){
-      const text=el.innerText||el.textContent||"";
-      if(!text.includes(heading)||!text.includes("कुल मिले:"))continue;
-      if(target && text.length>=((target.innerText||target.textContent||"").length))continue;
-      target=el;
-    }
-    if(!target)return;
-    let panel=target;
-    for(let i=0;i<6&&panel.parentElement;i++){
-      const style=getComputedStyle(panel);
-      if(style.position==="fixed"||Number(style.zIndex)>5)break;
-      panel=panel.parentElement;
-    }
-    panel.style.setProperty("display","none","important");
-    panel.setAttribute("aria-hidden","true");
-  }
-  function scheduleHide(){
-    if(scheduled)return;
-    scheduled=true;
-    setTimeout(hidePracticeSetDiagnostic,80);
-  }
-  const observer=new MutationObserver(scheduleHide);
-  observer.observe(document.body,{childList:true,subtree:true,characterData:true});
-  scheduleHide();
-  window.addEventListener("load",scheduleHide);
-})();
-</script>
+
 </body></html>
