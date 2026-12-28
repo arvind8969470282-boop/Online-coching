@@ -91,19 +91,32 @@ async function readCatalog(isAdmin) {
       .forEach(set => {
         let subject = Number.isInteger(Number(set.subjectIndex)) && set.subjectIndex !== null && set.subjectIndex !== ""
           ? course.subjects[Number(set.subjectIndex)] : null;
-        let chapter = subject && subject.chapters[Number(set.chapterIndex)];
+        const chapterIndex = Number.isInteger(Number(set.chapterIndex)) && set.chapterIndex !== null && set.chapterIndex !== ""
+          ? Number(set.chapterIndex) : -1;
+        let chapter = subject && chapterIndex >= 0 ? subject.chapters[chapterIndex] : null;
+        const wantedSubject = String(set.subjectName || "").trim().toLowerCase();
+        const wantedChapter = String(set.chapterName || "").trim();
 
-        // Older documents can be missing subjectIndex/subjectName. The stable
-        // document ID still encodes subjectIndex, chapterIndex and setIndex.
-        if (!chapter && /^s_[0-9a-f]+$/i.test(String(set.id || ""))) {
+        // Legacy set IDs encode subjectIndex, chapterIndex and setIndex.
+        // Recover those coordinates even when the course document is missing
+        // the corresponding chapter, then rebuild that chapter from chapterName.
+        if (!subject && /^s_[0-9a-f]+$/i.test(String(set.id || "")) && set.name) {
           outer: for (let si = 0; si < course.subjects.length; si++) {
-            const candidateSubject = course.subjects[si];
-            for (let ci = 0; ci < (candidateSubject.chapters || []).length; ci++) {
+            for (let ci = 0; ci < 200; ci++) {
               for (let pi = 0; pi < 500; pi++) {
-                const expectedId = "s_" + stableId([si, ci, pi, set.name || ""].join("|"));
+                const expectedId = "s_" + stableId([si, ci, pi, set.name].join("|"));
                 if (expectedId === set.id) {
-                  subject = candidateSubject;
-                  chapter = candidateSubject.chapters[ci];
+                  subject = course.subjects[si];
+                  if (!chapter && wantedChapter) {
+                    subject.chapters = Array.isArray(subject.chapters) ? subject.chapters : [];
+                    chapter = subject.chapters[ci] || subject.chapters.find(item =>
+                      String(item.name || "").trim().toLowerCase() === wantedChapter.toLowerCase()
+                    );
+                    if (!chapter) {
+                      chapter = { name: wantedChapter, materials: [], practiceSets: [] };
+                      subject.chapters[ci] = chapter;
+                    }
+                  }
                   break outer;
                 }
               }
@@ -111,28 +124,36 @@ async function readCatalog(isAdmin) {
           }
         }
 
-        // Final backward-compatible fallback for records created by other sync versions.
-        if (!chapter) {
-          const wantedSubject = String(set.subjectName || "").trim().toLowerCase();
-          const wantedChapter = String(set.chapterName || "").trim().toLowerCase();
+        // If explicit subject metadata exists, restore a missing chapter safely.
+        if (!subject && wantedSubject) {
+          subject = course.subjects.find(item =>
+            String(item.name || "").trim().toLowerCase() === wantedSubject
+          ) || null;
+        }
+        if (subject && !chapter && wantedChapter) {
+          subject.chapters = Array.isArray(subject.chapters) ? subject.chapters : [];
+          chapter = subject.chapters.find(item =>
+            String(item.name || "").trim().toLowerCase() === wantedChapter.toLowerCase()
+          ) || null;
+          if (!chapter) {
+            chapter = { name: wantedChapter, materials: [], practiceSets: [] };
+            subject.chapters.push(chapter);
+          }
+        }
+
+        // Last fallback: match a chapter name that already exists uniquely.
+        if (!chapter && wantedChapter) {
           const matches = [];
-          course.subjects.forEach((candidateSubject, subjectIndex) => {
-            (candidateSubject.chapters || []).forEach((candidateChapter, chapterIndex) => {
-              const subjectMatches = !wantedSubject ||
-                String(candidateSubject.name || "").trim().toLowerCase() === wantedSubject;
-              const chapterMatches = wantedChapter &&
-                String(candidateChapter.name || "").trim().toLowerCase() === wantedChapter;
-              if (subjectMatches && chapterMatches) {
-                matches.push({ subject: candidateSubject, chapter: candidateChapter, subjectIndex, chapterIndex });
+          course.subjects.forEach(candidateSubject => {
+            (candidateSubject.chapters || []).forEach(candidateChapter => {
+              if (String(candidateChapter.name || "").trim().toLowerCase() === wantedChapter.toLowerCase()) {
+                matches.push({ subject: candidateSubject, chapter: candidateChapter });
               }
             });
           });
           if (matches.length === 1) {
             subject = matches[0].subject;
             chapter = matches[0].chapter;
-          } else if (!wantedSubject && !wantedChapter && course.subjects.length === 1) {
-            subject = course.subjects[0];
-            chapter = subject.chapters[Number(set.chapterIndex)];
           }
         }
         if (!chapter) {
