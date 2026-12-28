@@ -85,6 +85,19 @@ async function readCatalog(isAdmin) {
     const setSnap = isAdmin
       ? await getDocs(setRef)
       : await getDocs(query(setRef, where("published", "==", true)));
+    const diagnosticSets = setSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    console.info("[PracticeSet diagnostic] Firestore read", {
+      courseId: courseDoc.id,
+      courseName: course.name || "",
+      isAdmin,
+      subjectNames: course.subjects.map(s => s.name || ""),
+      totalReturned: diagnosticSets.length,
+      sets: diagnosticSets.map(s => ({
+        id: s.id, name: s.name || "", subjectName: s.subjectName || "",
+        subjectIndex: s.subjectIndex ?? null, chapterName: s.chapterName || "",
+        chapterIndex: s.chapterIndex ?? null, published: s.published
+      }))
+    });
     setSnap.docs
       .map(d => ({ id: d.id, ...d.data() }))
       .sort((a,b) => (a.subjectIndex-b.subjectIndex) || (a.chapterIndex-b.chapterIndex) || (a.setIndex-b.setIndex))
@@ -189,9 +202,19 @@ async function readCatalog(isAdmin) {
           }
         }
         if (!chapter) {
-          console.warn("Practice Set chapter could not be matched:", set.name, set.chapterName, set.subjectName);
+          console.error("[PracticeSet diagnostic] UNMATCHED", {
+            courseId: courseDoc.id, setId: set.id, name: set.name || "",
+            subjectName: set.subjectName || "", subjectIndex: set.subjectIndex ?? null,
+            chapterName: set.chapterName || "", chapterIndex: set.chapterIndex ?? null,
+            published: set.published
+          });
           return;
         }
+        console.info("[PracticeSet diagnostic] ATTACHED", {
+          courseId: courseDoc.id, setId: set.id,
+          subject: subject.name || "", chapter: chapter.name || "",
+          name: set.name || "", published: set.published
+        });
         chapter.practiceSets.push({
           name: set.name || "Practice Set",
           questions: Array.isArray(set.questions) ? set.questions : [],
