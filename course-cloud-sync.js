@@ -192,6 +192,22 @@ function mergeCatalog(remoteCourses, localCourses) {
   });
   return result;
 }
+function comparableCatalogValue(value) {
+  if (Array.isArray(value)) return value.map(comparableCatalogValue);
+  if (value && typeof value === "object") {
+    const result = {};
+    Object.keys(value).sort().forEach(key => {
+      if (key === "updatedAt" || typeof value[key] === "undefined") return;
+      result[key] = comparableCatalogValue(value[key]);
+    });
+    return result;
+  }
+  return value;
+}
+function courseCatalogKey(course) {
+  return String(course?.name || course?.title || "Course") + "|" +
+    String(course?.cls || course?.className || "");
+}
 async function loadSharedCatalog(profile) {
   if (!activeUid || loadingCloud) return;
   loadingCloud = true;
@@ -199,12 +215,19 @@ async function loadSharedCatalog(profile) {
     const isAdmin = profile.role === "Admin" || profile.role === "Teacher";
     const remote = await readCatalog(isAdmin);
     if (isAdmin) {
-      // Merge the Admin browser's saved catalog with Firestore on every Admin login.
-      // This also syncs newly added Series when Firestore already contains older courses.
-      const merged = mergeCatalog(remote, Array.isArray(courses) ? courses : []);
-      await writeCatalog(merged);
-      // The merged catalog is already the exact in-memory structure written above.
-      // Avoid downloading every Practice Set a second time during Admin login.
+      // Merge local Admin data with Firestore, but only upload courses that
+      // actually differ. Rewriting every Practice Set on every login caused
+      // unnecessary Firestore traffic and made the Dashboard feel frozen.
+      const localCourses = Array.isArray(courses) ? courses : [];
+      const merged = mergeCatalog(remote, localCourses);
+      const remoteByKey = new Map(remote.map(course => [courseCatalogKey(course), course]));
+      const changedCourses = merged.filter(course => {
+        const previous = remoteByKey.get(courseCatalogKey(course));
+        if (!previous) return true;
+        return JSON.stringify(comparableCatalogValue(previous)) !==
+          JSON.stringify(comparableCatalogValue(course));
+      });
+      if (changedCourses.length) await writeCatalog(changedCourses);
       courses = merged;
     } else {
       courses = remote;
