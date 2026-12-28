@@ -111,7 +111,10 @@ async function loadChapterPracticeSets(course, subject, chapter) {
       published: set.published !== false
     }));
   // Preserve any sets already present in the Admin browser's local catalog.
-  const localSets = Array.isArray(chapter.practiceSets) ? chapter.practiceSets : [];
+  const inMemorySets = Array.isArray(chapter.practiceSets) ? chapter.practiceSets : [];
+  const savedLocalSets = typeof window.getLocalChapterPracticeSets === "function"
+    ? window.getLocalChapterPracticeSets(course, subject, chapter) : [];
+  const localSets = inMemorySets.length ? inMemorySets : savedLocalSets;
   const merged = remoteSets.map(remoteSet => {
     const local = localSets.find(item => String(item?.name || "") === remoteSet.name);
     if (!local) return remoteSet;
