@@ -95,21 +95,13 @@ async function readCatalog(isAdmin) {
         const wantedSubject = String(set.subjectName || "").trim().toLowerCase();
         const wantedChapter = String(set.chapterName || "").trim();
 
-        // Older Practice Set IDs encode their original subject/chapter/set indexes.
-        // Recover them even when current chapter arrays are empty or indexes drift.
-        let legacyCoordinates = null;
-        if (/^s_[0-9a-f]+$/i.test(String(set.id || "")) && set.name) {
-          outer: for (let si = 0; si < course.subjects.length; si++) {
-            for (let ci = 0; ci < 200; ci++) {
-              for (let pi = 0; pi < 500; pi++) {
-                if ("s_" + stableId([si, ci, pi, set.name].join("|")) === set.id) {
-                  legacyCoordinates = { subjectIndex: si, chapterIndex: ci };
-                  break outer;
-                }
-              }
-            }
-          }
-        }
+        // Performance: use the subjectIndex/chapterIndex already stored on each Firestore set.
+        // Do not brute-force the hashed document ID for every set; that caused up to
+        // 100,000 hash checks per set and made Admin/student course scrolling slow.
+        const hasStoredCoordinates =
+          Number.isInteger(Number(set.subjectIndex)) && set.subjectIndex !== null && set.subjectIndex !== "" &&
+          Number.isInteger(Number(set.chapterIndex)) && set.chapterIndex !== null && set.chapterIndex !== "";
+        const legacyCoordinates = null;
         const resolvedSubjectIndex = legacyCoordinates?.subjectIndex ??
           (Number.isInteger(Number(set.subjectIndex)) && set.subjectIndex !== null && set.subjectIndex !== ""
             ? Number(set.subjectIndex) : -1);
@@ -126,33 +118,6 @@ async function readCatalog(isAdmin) {
         // Never attach a named set to a different chapter due to a stale index.
         let chapter = namedChapter || (!wantedChapter && subject && resolvedChapterIndex >= 0
           ? subject.chapters[resolvedChapterIndex] : null);
-
-        // Legacy set IDs encode subjectIndex, chapterIndex and setIndex.
-        // Recover those coordinates even when the course document is missing
-        // the corresponding chapter, then rebuild that chapter from chapterName.
-        if (!subject && /^s_[0-9a-f]+$/i.test(String(set.id || "")) && set.name) {
-          outer: for (let si = 0; si < course.subjects.length; si++) {
-            for (let ci = 0; ci < 200; ci++) {
-              for (let pi = 0; pi < 500; pi++) {
-                const expectedId = "s_" + stableId([si, ci, pi, set.name].join("|"));
-                if (expectedId === set.id) {
-                  subject = course.subjects[si];
-                  if (!chapter && wantedChapter) {
-                    subject.chapters = Array.isArray(subject.chapters) ? subject.chapters : [];
-                    chapter = subject.chapters[ci] || subject.chapters.find(item =>
-                      String(item.name || "").trim().toLowerCase() === wantedChapter.toLowerCase()
-                    );
-                    if (!chapter) {
-                      chapter = { name: wantedChapter, materials: [], practiceSets: [] };
-                      subject.chapters.push(chapter);
-                    }
-                  }
-                  break outer;
-                }
-              }
-            }
-          }
-        }
 
         // If explicit subject metadata exists, restore a missing chapter safely.
         if (!subject && wantedSubject) {
