@@ -72,83 +72,65 @@ async function readCatalog(isAdmin) {
   const courseSnap = isAdmin
     ? await getDocs(courseRef)
     : await getDocs(query(courseRef, where("published", "==", true)));
-
-  // Fetch each course's Practice Sets concurrently instead of waiting
-  // for one course at a time. This reduces login-time blocking on mobile.
-  return await Promise.all(courseSnap.docs.map(async courseDoc => {
+  // Login needs only the small course/subject/chapter outline.
+  // Practice questions are fetched only when a student/admin opens that chapter.
+  return courseSnap.docs.map(courseDoc => {
     const course = courseDoc.data();
     if (!Array.isArray(course.subjects)) course.subjects = [];
     course.subjects.forEach(subject => {
       if (!Array.isArray(subject.chapters)) subject.chapters = [];
-      subject.chapters.forEach(chapter => { chapter.practiceSets = []; });
-    });
-
-    const setRef = collection(db, "courses", courseDoc.id, "practiceSets");
-    const setSnap = isAdmin
-      ? await getDocs(setRef)
-      : await getDocs(query(setRef, where("published", "==", true)));
-
-    setSnap.docs
-      .map(d => ({ id: d.id, ...d.data() }))
-      .sort((a,b) => (a.subjectIndex-b.subjectIndex) || (a.chapterIndex-b.chapterIndex) || (a.setIndex-b.setIndex))
-      .forEach(set => {
-        const wantedSubject = String(set.subjectName || "").trim().toLowerCase();
-        const wantedChapter = String(set.chapterName || "").trim();
-        const resolvedSubjectIndex =
-          Number.isInteger(Number(set.subjectIndex)) && set.subjectIndex !== null && set.subjectIndex !== ""
-            ? Number(set.subjectIndex) : -1;
-        const resolvedChapterIndex =
-          Number.isInteger(Number(set.chapterIndex)) && set.chapterIndex !== null && set.chapterIndex !== ""
-            ? Number(set.chapterIndex) : -1;
-        const indexedSubject = resolvedSubjectIndex >= 0 ? course.subjects[resolvedSubjectIndex] : null;
-        let subject = wantedSubject
-          ? (course.subjects.find(item => String(item.name || "").trim().toLowerCase() === wantedSubject) || indexedSubject)
-          : indexedSubject;
-        const namedChapter = subject && wantedChapter
-          ? subject.chapters.find(item => String(item.name || "").trim().toLowerCase() === wantedChapter.toLowerCase())
-          : null;
-        let chapter = namedChapter || (!wantedChapter && subject && resolvedChapterIndex >= 0
-          ? subject.chapters[resolvedChapterIndex] : null);
-
-        if (!subject && wantedSubject) {
-          subject = course.subjects.find(item =>
-            String(item.name || "").trim().toLowerCase() === wantedSubject
-          ) || null;
-        }
-        if (subject && !chapter && wantedChapter) {
-          subject.chapters = Array.isArray(subject.chapters) ? subject.chapters : [];
-          chapter = subject.chapters.find(item =>
-            String(item.name || "").trim().toLowerCase() === wantedChapter.toLowerCase()
-          ) || null;
-          if (!chapter) {
-            chapter = { name: wantedChapter, materials: [], practiceSets: [] };
-            subject.chapters.push(chapter);
-          }
-        }
-        if (!chapter && wantedChapter) {
-          const matches = [];
-          course.subjects.forEach(candidateSubject => {
-            (candidateSubject.chapters || []).forEach(candidateChapter => {
-              if (String(candidateChapter.name || "").trim().toLowerCase() === wantedChapter.toLowerCase()) {
-                matches.push({ subject: candidateSubject, chapter: candidateChapter });
-              }
-            });
-          });
-          if (matches.length === 1) {
-            subject = matches[0].subject;
-            chapter = matches[0].chapter;
-          }
-        }
-        if (!chapter) return;
-        chapter.practiceSets.push({
-          name: set.name || "Practice Set",
-          questions: Array.isArray(set.questions) ? set.questions : [],
-          published: set.published !== false
-        });
+      subject.chapters.forEach(chapter => {
+        chapter.practiceSets = Array.isArray(chapter.practiceSets) ? chapter.practiceSets : [];
       });
+    });
     return course;
-  }));
+  });
 }
+const loadedChapterSets = new Set();
+function courseFirestoreId(course) {
+  return "c_" + stableId(String(course?.name || "Course") + "|" + String(course?.cls || ""));
+}
+async function loadChapterPracticeSets(course, subject, chapter) {
+  if (!course || !subject || !chapter || !activeUid) return;
+  const subjectIndex = (course.subjects || []).indexOf(subject);
+  const chapterIndex = (subject.chapters || []).indexOf(chapter);
+  if (subjectIndex < 0 || chapterIndex < 0) return;
+  const cacheKey = courseFirestoreId(course) + "|" + subjectIndex + "|" + chapterIndex;
+  if (loadedChapterSets.has(cacheKey)) return;
+  const ref = collection(db, "courses", courseFirestoreId(course), "practiceSets");
+  const snap = role === "Student"
+    ? await getDocs(query(ref, where("subjectIndex", "==", subjectIndex), where("published", "==", true)))
+    : await getDocs(query(ref, where("subjectIndex", "==", subjectIndex)));
+  const remoteSets = snap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .filter(set => Number(set.chapterIndex) === chapterIndex)
+    .sort((a,b) => (Number(a.setIndex)||0) - (Number(b.setIndex)||0))
+    .map(set => ({
+      name: set.name || "Practice Set",
+      questions: Array.isArray(set.questions) ? set.questions : [],
+      published: set.published !== false
+    }));
+  // Preserve any sets already present in the Admin browser's local catalog.
+  const localSets = Array.isArray(chapter.practiceSets) ? chapter.practiceSets : [];
+  const merged = remoteSets.map(remoteSet => {
+    const local = localSets.find(item => String(item?.name || "") === remoteSet.name);
+    if (!local) return remoteSet;
+    const localQuestions = Array.isArray(local.questions) ? local.questions : [];
+    const remoteQuestions = Array.isArray(remoteSet.questions) ? remoteSet.questions : [];
+    return {
+      ...remoteSet, ...local,
+      questions: localQuestions.length >= remoteQuestions.length ? localQuestions : remoteQuestions,
+      published: remoteSet.published === true || local.published === true
+    };
+  });
+  localSets.forEach(local => {
+    if (!merged.some(item => String(item?.name || "") === String(local?.name || ""))) merged.push(local);
+  });
+  chapter.practiceSets = merged;
+  loadedChapterSets.add(cacheKey);
+}
+window.ensureChapterPracticeSetsLoaded = loadChapterPracticeSets;
+
 function mergeNamedItems(remoteItems, localItems, mergeItem) {
   const result = Array.isArray(remoteItems) ? remoteItems.map(clone) : [];
   (Array.isArray(localItems) ? localItems : []).forEach(local => {
@@ -227,8 +209,10 @@ async function loadSharedCatalog(profile) {
         return JSON.stringify(comparableCatalogValue(previous)) !==
           JSON.stringify(comparableCatalogValue(course));
       });
-      if (changedCourses.length) await writeCatalog(changedCourses);
       courses = merged;
+      if (changedCourses.length) {
+        writeCatalog(changedCourses).catch(error => console.error("Background catalog sync failed:", error));
+      }
     } else {
       courses = remote;
     }
@@ -250,6 +234,24 @@ async function loadSharedCatalog(profile) {
   } finally {
     loadingCloud = false;
   }
+}
+const oldOpenChapterForLazySets = window.openChapter;
+if (typeof oldOpenChapterForLazySets === "function") {
+  window.openChapter = async function(index) {
+    const course = courses[activeCourseIndex];
+    const subject = course && course.subjects.find(item => item.name === activeSubjectName);
+    const chapter = subject && subject.chapters[index];
+    if (!chapter) return oldOpenChapterForLazySets.apply(this, arguments);
+    try {
+      if (typeof toast === "function") toast("इस अध्याय के Practice Sets लोड हो रहे हैं…");
+      await loadChapterPracticeSets(course, subject, chapter);
+      return oldOpenChapterForLazySets.apply(this, arguments);
+    } catch (error) {
+      console.error("Chapter Practice Sets load failed:", error);
+      if (typeof toast === "function") toast("Practice Sets लोड नहीं हुए। इंटरनेट/Firebase Rules जाँचें।");
+      return oldOpenChapterForLazySets.apply(this, arguments);
+    }
+  };
 }
 function queueCatalogWrite() {
   if (!activeUid || role === "Student" || loadingCloud) return;
