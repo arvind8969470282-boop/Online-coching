@@ -24,6 +24,11 @@
    if(typeof saveSaved==='function')saveSaved();
   }
   const c=courses[i];
+  // Apply premium plan metadata to the existing Bihar SI course as well as newly created ones.
+  c.type='Paid';
+  c.monthlyPrice=99;
+  c.paymentStatus='setup_pending';
+  c.accessMode='temporary_open';
   if(!Array.isArray(c.subjects))c.subjects=[];
   SUBJECTS.forEach(name=>{if(!c.subjects.some(s=>s.name===name))c.subjects.push({name,chapters:[]})});
   c.subjects.forEach(s=>{if(!Array.isArray(s.chapters))s.chapters=[]});
