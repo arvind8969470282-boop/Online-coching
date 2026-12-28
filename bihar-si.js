@@ -20,15 +20,19 @@
   if(i<0){
    // Keep this feature isolated: never rename or repurpose an existing course.
    i=courses.length;
-   courses.push({biharSiSection:true,name:'Bihar SI – Complete Preparation',cls:'Bihar SI',teacher:'Online Coaching',type:'Paid',monthlyPrice:99,paymentStatus:'setup_pending',accessMode:'temporary_open',progress:0,icon:'🛡️',subjects:SUBJECTS.map(name=>({name,chapters:[]}))});
+   courses.push({biharSiSection:true,name:'Bihar SI – Complete Preparation',cls:'Bihar SI',teacher:'Online Coaching',type:'Paid',monthlyPrice:99,paymentStatus:'setup_pending',accessMode:'temporary_open',progress:0,accessPlanConfigured:true,icon:'🛡️',subjects:SUBJECTS.map(name=>({name,chapters:[]}))});
    if(typeof saveSaved==='function')saveSaved();
   }
   const c=courses[i];
-  // Apply premium plan metadata to the existing Bihar SI course as well as newly created ones.
-  c.type='Paid';
-  c.monthlyPrice=99;
-  c.paymentStatus='setup_pending';
-  c.accessMode='temporary_open';
+  // Set the initial Premium default once. Admin may later switch this course to Free.
+  if(!c.accessPlanConfigured){
+   c.type='Paid';
+   c.monthlyPrice=99;
+   c.sharedPlanId='premium_monthly';
+   c.paymentStatus='setup_pending';
+   c.accessMode='temporary_open';
+   c.accessPlanConfigured=true;
+  }
   if(!Array.isArray(c.subjects))c.subjects=[];
   SUBJECTS.forEach(name=>{if(!c.subjects.some(s=>s.name===name))c.subjects.push({name,chapters:[]})});
   c.subjects.forEach(s=>{if(!Array.isArray(s.chapters))s.chapters=[]});
