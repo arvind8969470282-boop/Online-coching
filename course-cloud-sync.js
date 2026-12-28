@@ -15,6 +15,41 @@ let activeUid = null;
 let loadingCloud = false;
 let writeQueue = Promise.resolve();
 let originalSave = null;
+let practiceSetDiagnostic = { courses: [], total: 0, attached: 0, unmatched: 0, errors: [] };
+function showPracticeSetDiagnostic(profile) {
+  if (!profile || !["Admin", "Teacher"].includes(profile.role)) return;
+  let panel = document.getElementById("practiceSetDiagnosticPanel");
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = "practiceSetDiagnosticPanel";
+    panel.style.cssText = "position:fixed;left:10px;right:10px;bottom:12px;z-index:99999;max-height:48vh;overflow:auto;background:#fff;border:2px solid #2866d7;border-radius:12px;padding:12px;box-shadow:0 8px 28px #0003;color:#18243a;font:12px/1.45 system-ui,sans-serif";
+    document.body.appendChild(panel);
+  }
+  const report = {
+    status: loadingCloud ? "लोड हो रहा है..." : "जाँच पूरी",
+    total: practiceSetDiagnostic.total,
+    attached: practiceSetDiagnostic.attached,
+    unmatched: practiceSetDiagnostic.unmatched,
+    courses: practiceSetDiagnostic.courses,
+    errors: practiceSetDiagnostic.errors
+  };
+  const heading = document.createElement("div");
+  heading.style.cssText = "font-weight:800;font-size:14px;margin-bottom:6px";
+  heading.textContent = "Practice Set जाँच रिपोर्ट · " + report.status;
+  const summary = document.createElement("div");
+  summary.style.cssText = "margin-bottom:8px";
+  summary.textContent = "कुल मिले: " + report.total + " | सही जुड़े: " + report.attached + " | नहीं जुड़े: " + report.unmatched;
+  const pre = document.createElement("pre");
+  pre.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:11px/1.4 ui-monospace,monospace";
+  pre.textContent = JSON.stringify({courses:report.courses, errors:report.errors}, null, 2);
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "रिपोर्ट बंद करें";
+  close.style.cssText = "margin-top:8px;padding:7px 10px;border:0;border-radius:7px;background:#edf3ff;color:#153a72;font-weight:700";
+  close.onclick = () => panel.remove();
+  panel.replaceChildren(heading, summary, pre, close);
+}
+
 
 function stableId(value) {
   let h = 2166136261;
@@ -68,7 +103,7 @@ async function writeCatalog(sourceCourses) {
   });
   await Promise.all(jobs);
 }
-async function readCatalog(isAdmin) {
+async function readCatalog(isAdmin) {\n  if (isAdmin) practiceSetDiagnostic = { courses: [], total: 0, attached: 0, unmatched: 0, errors: [] };
   const courseRef = collection(db, "courses");
   const courseSnap = isAdmin
     ? await getDocs(courseRef)
@@ -85,7 +120,7 @@ async function readCatalog(isAdmin) {
     const setSnap = isAdmin
       ? await getDocs(setRef)
       : await getDocs(query(setRef, where("published", "==", true)));
-    const diagnosticSets = setSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const diagnosticSets = setSnap.docs.map(d => ({ id: d.id, ...d.data() }));\n    practiceSetDiagnostic.total += diagnosticSets.length;\n    practiceSetDiagnostic.courses.push({ course: course.name || courseDoc.id, subjects: course.subjects.map(s => s.name || ""), returned: diagnosticSets.length, sets: diagnosticSets.map(s => ({ id:s.id, name:s.name || "", subjectName:s.subjectName || "", subjectIndex:s.subjectIndex ?? null, chapterName:s.chapterName || "", chapterIndex:s.chapterIndex ?? null, published:s.published })) });
     console.info("[PracticeSet diagnostic] Firestore read", {
       courseId: courseDoc.id,
       courseName: course.name || "",
@@ -202,7 +237,7 @@ async function readCatalog(isAdmin) {
           }
         }
         if (!chapter) {
-          console.error("[PracticeSet diagnostic] UNMATCHED", {
+          practiceSetDiagnostic.unmatched += 1;\n          console.error("[PracticeSet diagnostic] UNMATCHED", {
             courseId: courseDoc.id, setId: set.id, name: set.name || "",
             subjectName: set.subjectName || "", subjectIndex: set.subjectIndex ?? null,
             chapterName: set.chapterName || "", chapterIndex: set.chapterIndex ?? null,
@@ -210,7 +245,7 @@ async function readCatalog(isAdmin) {
           });
           return;
         }
-        console.info("[PracticeSet diagnostic] ATTACHED", {
+        practiceSetDiagnostic.attached += 1;\n        console.info("[PracticeSet diagnostic] ATTACHED", {
           courseId: courseDoc.id, setId: set.id,
           subject: subject.name || "", chapter: chapter.name || "",
           name: set.name || "", published: set.published
@@ -290,9 +325,9 @@ async function loadSharedCatalog(profile) {
     if (typeof render === "function" && document.getElementById("appView")?.classList.contains("hide") === false) {
       render();
     }
-    console.info("Shared course catalog loaded:", remote.length, "courses");
+    console.info("Shared course catalog loaded:", remote.length, "courses");\n    if (isAdmin) showPracticeSetDiagnostic(profile);
   } catch (error) {
-    console.error("Shared course catalog load failed:", error);
+    practiceSetDiagnostic.errors.push(String(error?.code || error?.message || error));\n    if (profile.role === "Admin" || profile.role === "Teacher") showPracticeSetDiagnostic(profile);\n    console.error("Shared course catalog load failed:", error);
     const msg = document.getElementById("authMessage");
     if (msg) {
       msg.textContent = "कोर्स सर्वर से लोड नहीं हो पाए। Firebase Rules/नेटवर्क जाँचें; आपका पुराना डेटा सुरक्षित है।";
@@ -323,7 +358,7 @@ if (typeof window.saveSaved === "function") {
 }
 const oldSetAuthUser = window.setAuthUser;
 window.setAuthUser = function(profile, email) {
-  oldSetAuthUser(profile, email);
+  oldSetAuthUser(profile, email);\n  if (profile.role !== "Admin" && profile.role !== "Teacher") document.getElementById("practiceSetDiagnosticPanel")?.remove();
   activeUid = auth.currentUser?.uid || null;
   if (activeUid) loadSharedCatalog(profile);
 };
