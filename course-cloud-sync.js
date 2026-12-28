@@ -89,13 +89,23 @@ async function readCatalog(isAdmin) {
       .map(d => ({ id: d.id, ...d.data() }))
       .sort((a,b) => (a.subjectIndex-b.subjectIndex) || (a.chapterIndex-b.chapterIndex) || (a.setIndex-b.setIndex))
       .forEach(set => {
-        let subject = Number.isInteger(Number(set.subjectIndex)) && set.subjectIndex !== null && set.subjectIndex !== ""
-          ? course.subjects[Number(set.subjectIndex)] : null;
-        const chapterIndex = Number.isInteger(Number(set.chapterIndex)) && set.chapterIndex !== null && set.chapterIndex !== ""
-          ? Number(set.chapterIndex) : -1;
-        let chapter = subject && chapterIndex >= 0 ? subject.chapters[chapterIndex] : null;
+        // Prefer stable names over array indexes: subject/chapter indexes can
+        // change when Admin reorders or adds subjects, while names remain attached
+        // to the Practice Set document. This is a read-only reconstruction; it
+        // does not rewrite or delete any Firestore documents.
         const wantedSubject = String(set.subjectName || "").trim().toLowerCase();
         const wantedChapter = String(set.chapterName || "").trim();
+        const indexedSubject = Number.isInteger(Number(set.subjectIndex)) && set.subjectIndex !== null && set.subjectIndex !== ""
+          ? course.subjects[Number(set.subjectIndex)] : null;
+        let subject = wantedSubject
+          ? (course.subjects.find(item => String(item.name || "").trim().toLowerCase() === wantedSubject) || indexedSubject)
+          : indexedSubject;
+        const chapterIndex = Number.isInteger(Number(set.chapterIndex)) && set.chapterIndex !== null && set.chapterIndex !== ""
+          ? Number(set.chapterIndex) : -1;
+        const namedChapter = subject && wantedChapter
+          ? subject.chapters.find(item => String(item.name || "").trim().toLowerCase() === wantedChapter.toLowerCase())
+          : null;
+        let chapter = namedChapter || (subject && chapterIndex >= 0 ? subject.chapters[chapterIndex] : null);
 
         // Legacy set IDs encode subjectIndex, chapterIndex and setIndex.
         // Recover those coordinates even when the course document is missing
