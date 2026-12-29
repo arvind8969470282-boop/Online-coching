@@ -134,6 +134,32 @@ async function loadChapterPracticeSets(course, subject, chapter) {
 }
 window.ensureChapterPracticeSetsLoaded = loadChapterPracticeSets;
 
+// Load every chapter's Practice Set list before showing the subject/series screen.
+// This keeps the first displayed counts correct after each fresh login, for Admin
+// and Student, instead of showing 0 until a chapter is opened.
+const oldOpenSubjectForPracticeSetCounts = window.openSubject;
+if (typeof oldOpenSubjectForPracticeSetCounts === "function") {
+  window.openSubject = async function(index) {
+    const course = courses[activeCourseIndex];
+    const subject = course && course.subjects[index];
+    if (!subject) return oldOpenSubjectForPracticeSetCounts.apply(this, arguments);
+    try {
+      if (typeof toast === "function" && (subject.chapters || []).length) {
+        toast("इस विषय की Practice Sets की संख्या लोड हो रही है…");
+      }
+      await Promise.all((subject.chapters || []).map(chapter =>
+        loadChapterPracticeSets(course, subject, chapter)
+      ));
+    } catch (error) {
+      console.error("Subject Practice Set counts load failed:", error);
+      if (typeof toast === "function") {
+        toast("Practice Sets की संख्या लोड नहीं हुई। Internet/Firebase access जाँचें।");
+      }
+    }
+    return oldOpenSubjectForPracticeSetCounts.apply(this, arguments);
+  };
+}
+
 function mergeNamedItems(remoteItems, localItems, mergeItem) {
   const result = Array.isArray(remoteItems) ? remoteItems.map(clone) : [];
   (Array.isArray(localItems) ? localItems : []).forEach(local => {
