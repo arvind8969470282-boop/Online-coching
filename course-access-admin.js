@@ -51,9 +51,7 @@
   };
   const previousCards=window.courseCards;
   window.courseCards=function(){
-    const list=role==='Student'
-      ? courses.map((c,i)=>({c,i})).filter(x=>x.c.cls===klass||x.c.type==='Free'||x.c.biharSiSection===true)
-      : courses.map((c,i)=>({c,i}));
+    const list=courses.map((c,i)=>({c,i}));
     if(!list.length)return '<div class="card empty">अभी कोई course उपलब्ध नहीं है। Admin से course जोड़ें।</div>';
     return '<div class="coursegrid">'+list.map(({c,i})=>{
       if(typeof ensureCourseStructure==='function')ensureCourseStructure(c);
